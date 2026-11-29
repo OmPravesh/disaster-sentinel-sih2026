@@ -21,24 +21,25 @@
             sans: ['IBM Plex Sans', 'Arial', 'sans-serif'],
             mono: ['IBM Plex Mono', 'Consolas', 'monospace'],
           },
+          // Project colours resolve to the theme tokens, so they follow light/dark.
           colors: {
-            page: '#F9FAFB',
-            panel: '#FFFFFF',
+            page: 'var(--page)',
+            panel: 'var(--card)',
             brand: {
-              DEFAULT: '#1340B4',
-              action: '#155DFC',
-              light: '#EFF6FF',
-              dark: '#0D2B7A'
+              DEFAULT: 'var(--accent)',
+              action: 'var(--accent)',
+              light: 'rgb(var(--accent-rgb) / .12)',
+              dark: 'var(--accent)'
             },
             navy: {
-              900: '#0F172A',
-              800: '#1E293B',
-              700: '#334155'
+              900: 'var(--ink)',
+              800: 'var(--ink)',
+              700: 'var(--ink-2)'
             },
             slate: {
-              muted: '#64748B',
-              border: '#E5E7EB',
-              subtle: '#F1F5F9'
+              muted: 'var(--muted)',
+              border: 'var(--line)',
+              subtle: 'var(--soft)'
             },
             hazard: {
               critical: '#FB2C36',
@@ -63,9 +64,9 @@
       return {
         isDark: isDark,
         legendColor: isDark ? '#F1F5F9' : '#0F172A',
-        tickColor: isDark ? '#CBD5E1' : '#334155',
+        tickColor: isDark ? "#BDBDBD" : '#334155',
         titleColor: isDark ? '#94A3B8' : '#475569',
-        gridColor: isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(148, 163, 184, 0.18)',
+        gridColor: isDark ? "rgba(255,255,255,0.08)" : 'rgba(148, 163, 184, 0.18)',
         historyLine: isDark ? '#94A3B8' : '#64748B',
         historyBg: isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(100, 116, 139, 0.12)'
       };
@@ -99,7 +100,7 @@
       --muted: #5B6576;              /* >= 4.5:1 on card, soft and page */
       --line: rgba(15, 23, 42, .08);
       --line-strong: rgba(15, 23, 42, .16);
-      --accent: #155DFC;  --accent-rgb: 21 93 252;
+      --accent: #155DFC;  --accent-rgb: 21 93 252;  --accent-fill: #155DFC; /* filled buttons, white text */
       --warn: #E86A00;    --warn-rgb: 232 106 0;   --warn-ink: #9A3F00;
       --crit: #DC1F2A;    --crit-rgb: 220 31 42;   --crit-ink: #A3121B;
       --live: #16A34A;
@@ -109,14 +110,33 @@
     }
     html.dark {
       color-scheme: dark;
-      --page: #0B0D12; --card: #13161D; --soft: #1B1F28;
-      --ink: #F2F4F7; --ink-2: #C7CDD6; --muted: #8E97A6;
-      --line: rgba(255,255,255,.08); --line-strong: rgba(255,255,255,.16);
-      --accent: #6D9BFF;  --accent-rgb: 109 155 255;
-      --warn: #FF9A3D;    --warn-rgb: 255 154 61;  --warn-ink: #FFB872;
+      /* Neutral charcoal, flat, after the user's reference (admin-console dark) */
+      --page: #222222; --card: #2B2B2B; --soft: #363636; --side: #1C1C1C;
+      --ink: #FFFFFF; --ink-2: #DDDDDD; --muted: #A9A9A9;   /* muted >= 5.5:1 on card and soft */
+      --line: rgba(255,255,255,.10); --line-strong: rgba(255,255,255,.20);
+      --accent: #3BA0D8;  --accent-rgb: 59 160 216;  --accent-fill: #0E76A8;  /* links, data, selected rows */
+      --nav: #D4472A;     /* active primary navigation, white text */
+      --seg-on: #A8A8A8;  /* active sub-tab, dark text */
+      --warn: #FFA53D;    --warn-rgb: 255 165 61;  --warn-ink: #FFBE70;
       --crit: #FF5A63;    --crit-rgb: 255 90 99;   --crit-ink: #FF8C93;
-      --tip: #2A3242;
+      --tip: #111111;
+      --shadow-card: none;
+      --shadow-pop: 0 8px 24px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.08);
     }
+    /* Flat, square-ish geometry in dark (reference uses ~3px corners) */
+    html.dark .card, html.dark .card-base { border-radius: 4px !important; }
+    html.dark .rounded-xl, html.dark .rounded-lg, html.dark .rounded-2xl, html.dark .rounded-\[10px\] { border-radius: 4px !important; }
+    html.dark .btn, html.dark .pill, html.dark .icon-btn, html.dark .seg, html.dark .seg button, html.dark .tile, html.dark .chip { border-radius: 3px; }
+    html.dark .shell-nav a { border-radius: 3px; }
+    html.dark .shell-nav a.is-active { background: var(--nav); color: #fff; box-shadow: none; }
+    html.dark .shell-nav a.is-active i { color: #fff; }
+    html.dark .seg { background: var(--side); }
+    html.dark .seg button[aria-pressed="true"] { background: var(--seg-on); color: #111; box-shadow: none; }
+    html.dark #dashboardSidebar { background: var(--side) !important; }
+    html.dark header.sticky { background: var(--side) !important; backdrop-filter: none !important; }
+    html.dark .btn-line { background: var(--soft); border-color: var(--line); }
+    html.dark .btn-line:hover { background: #444; }
+    html.dark a:not(.btn):not(.pill):not(.icon-btn):not([class*="bg-"]):hover { color: inherit; }
     body {
       background-color: var(--page);
       color: var(--ink);
@@ -184,8 +204,12 @@
     .chip-quiet { color: var(--muted); padding: 0; }
 
     /* Station board */
+    /* The board folds on its OWN width (container query), so the sidebar can't push it past the card edge */
+    .board { container: board / inline-size; }
     .board-head, .srow { display: grid; align-items: center; column-gap: 16px;
-      grid-template-columns: minmax(170px, 1.3fr) 104px 112px minmax(160px, 1.6fr) 132px 132px 104px; }
+      grid-template-columns: minmax(150px, 1.4fr) 88px 96px minmax(140px, 1.6fr) 104px minmax(104px, 128px) 104px; }
+    .board-head > *, .srow > * { min-width: 0; }
+    .srow > .c-act .btn { max-width: 100%; }
     .board-head { padding: 0 20px 8px; font-size: 12px; color: var(--muted); }
     .srow { padding: 12px 20px; border-top: 1px solid var(--line); min-height: 64px; }
     .srow:hover { background: color-mix(in srgb, var(--soft) 55%, transparent); }
@@ -254,7 +278,7 @@
     .btn-ghost:hover { background: var(--soft); color: var(--ink); }
 
     /* Phones and narrow tablets: rows fold, decorations go first */
-    @media (max-width: 1100px) {
+    @container board (max-width: 940px) {
       .board-head { display: none; }
       .srow { grid-template-columns: 1fr auto; grid-template-areas:
         "name status" "bullet val" "fcst link" "act act"; row-gap: 10px; }
@@ -291,32 +315,71 @@
 
     /* Legacy class still used by the map pages: same surface as .card */
     .card-base { background: var(--card) !important; border: 1px solid var(--line) !important; border-radius: 16px !important; box-shadow: var(--shadow-card) !important; }
-    .nav-link-active {
-      background-color: #EFF6FF !important;
-      color: #155DFC !important;
-      font-weight: 600 !important;
-    }
-    .nav-link-active i {
-      color: #155DFC !important;
-    }
-    /* Clean custom scrollbar */
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #F1F5F9; }
-    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 3px; }
-    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
-    html.dark ::-webkit-scrollbar-track { background: #0B0F19; }
-    html.dark ::-webkit-scrollbar-thumb { background: #24314C; border-radius: 3px; }
-    html.dark ::-webkit-scrollbar-thumb:hover { background: #3B4D73; }
+    .nav-link-active { background-color: rgb(var(--accent-rgb) / .12) !important; color: var(--accent) !important; font-weight: 600 !important; }
+    .nav-link-active i { color: var(--accent) !important; }
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 9999px; border: 2px solid var(--page); }
+    ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
 
-    /* Impeccable Craft Floor: Browser surfaces & tabular typography */
-    ::selection {
-      background-color: #155DFC;
-      color: #FFFFFF;
-    }
-    :focus-visible {
-      outline: 2px solid #155DFC;
-      outline-offset: 2px;
-    }
+    ::selection { background-color: rgb(var(--accent-rgb) / .35); color: var(--ink); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    /* ---- Dark: map stock Tailwind light classes (map pages, drawers, modals) onto the tokens ---- */
+    html.dark .bg-white, html.dark .bg-white\/95, html.dark .bg-white\/90 { background-color: var(--card) !important; }
+    html.dark .bg-slate-50, html.dark .bg-slate-100, html.dark .bg-gray-50, html.dark .bg-gray-100,
+    html.dark .hover\:bg-gray-100:hover, html.dark .hover\:bg-slate-50:hover, html.dark .hover\:bg-slate-100:hover,
+    html.dark .bg-\[\#F1F5F9\] { background-color: var(--soft) !important; }
+    html.dark .text-slate-900, html.dark .text-slate-800, html.dark .text-gray-900, html.dark .hover\:text-navy-900:hover { color: var(--ink) !important; }
+    html.dark .text-slate-700, html.dark .text-slate-600, html.dark .text-gray-700, html.dark .text-gray-600 { color: var(--ink-2) !important; }
+    html.dark .text-slate-500, html.dark .text-slate-400, html.dark .text-gray-500, html.dark .text-gray-400, html.dark .placeholder-slate-400::placeholder { color: var(--muted) !important; }
+    html.dark .border-slate-100, html.dark .border-slate-200, html.dark .border-slate-300, html.dark .border-gray-200 { border-color: var(--line) !important; }
+    html.dark .border-slate-400 { border-color: var(--line-strong) !important; }
+    html.dark .divide-slate-100 > * + *, html.dark .divide-slate-200 > * + * { border-color: var(--line) !important; }
+    /* light tints -> translucent tints of the same hue */
+    html.dark .bg-blue-50, html.dark .bg-blue-100, html.dark [class*="bg-blue-50/"] { background-color: rgb(var(--accent-rgb) / .12) !important; }
+    html.dark .bg-emerald-50, html.dark .bg-emerald-100, html.dark .bg-green-50 { background-color: rgb(52 196 139 / .12) !important; }
+    html.dark .bg-amber-50, html.dark .bg-amber-100, html.dark .bg-orange-50 { background-color: rgb(255 154 61 / .12) !important; }
+    html.dark .bg-rose-50, html.dark .bg-rose-100, html.dark .bg-red-50 { background-color: rgb(255 90 99 / .12) !important; }
+    html.dark .bg-purple-50, html.dark .bg-indigo-50 { background-color: rgb(167 139 250 / .12) !important; }
+    html.dark .border-blue-200, html.dark [class*="border-blue-200/"] { border-color: rgb(var(--accent-rgb) / .3) !important; }
+    html.dark .border-emerald-200, html.dark .border-green-200 { border-color: rgb(52 196 139 / .3) !important; }
+    html.dark .border-amber-200, html.dark .border-orange-200 { border-color: rgb(255 154 61 / .3) !important; }
+    html.dark .border-rose-200, html.dark .border-rose-300, html.dark .border-red-200 { border-color: rgb(255 90 99 / .35) !important; }
+    html.dark .border-purple-200, html.dark .border-indigo-100, html.dark .border-indigo-200 { border-color: rgb(167 139 250 / .3) !important; }
+    html.dark .bg-indigo-100, html.dark .bg-indigo-50 { background-color: rgb(129 140 248 / .14) !important; }
+    html.dark .bg-teal-50 { background-color: rgb(45 212 191 / .12) !important; }
+    html.dark .text-indigo-500, html.dark .text-indigo-700 { color: #A5B4FC !important; }
+    html.dark .text-teal-600, html.dark .text-teal-700 { color: #5EEAD4 !important; }
+    /* saturated -600..900 text is too dark on a dark card: lift it */
+    html.dark .text-blue-600, html.dark .text-blue-700, html.dark .text-blue-800, html.dark .text-blue-900, html.dark .text-sky-600 { color: var(--accent) !important; }
+    html.dark .text-emerald-600, html.dark .text-emerald-700, html.dark .text-emerald-800, html.dark .text-green-600, html.dark .text-green-700 { color: #4ADE9B !important; }
+    html.dark .text-amber-600, html.dark .text-amber-700, html.dark .text-amber-800, html.dark .text-orange-600 { color: #FFB872 !important; }
+    html.dark .text-rose-600, html.dark .text-rose-700, html.dark .text-red-600, html.dark .text-red-700 { color: #FF8C93 !important; }
+    html.dark .text-purple-600, html.dark .text-purple-700, html.dark .text-indigo-600 { color: #C4B5FD !important; }
+    html.dark input, html.dark textarea, html.dark select { color-scheme: dark; }
+
+    /* Maps (Leaflet 2D + MapLibre 3D) in dark */
+    .tiles-dark { filter: invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.55); }
+    html.dark .leaflet-container { background: var(--soft); }
+    html.dark .leaflet-popup-content-wrapper, html.dark .leaflet-popup-tip,
+    html.dark .maplibregl-popup-content { background: var(--card) !important; color: var(--ink) !important; border-color: var(--line) !important; }
+    html.dark .maplibregl-popup-anchor-bottom .maplibregl-popup-tip { border-top-color: var(--card); }
+    html.dark .maplibregl-popup-anchor-top .maplibregl-popup-tip { border-bottom-color: var(--card); }
+    html.dark .leaflet-bar a, html.dark .maplibregl-ctrl-group { background: var(--card) !important; color: var(--ink) !important; border-color: var(--line) !important; }
+    html.dark .leaflet-bar a:hover { background: var(--soft) !important; }
+    html.dark .maplibregl-ctrl-icon { filter: invert(1); }
+    html.dark .leaflet-control-attribution, html.dark .maplibregl-ctrl-attrib { background: rgb(34 34 34 / .85) !important; color: var(--muted) !important; }
+    html.dark .leaflet-control-attribution a, html.dark .maplibregl-ctrl-attrib a { color: var(--ink-2) !important; }
+
+    /* Calm entrance: content settles in once per page load */
+    @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    main > * { animation: rise .32s cubic-bezier(.2,.7,.2,1) both; }
+    main > *:nth-child(2) { animation-delay: .04s; } main > *:nth-child(3) { animation-delay: .08s; }
+    main > *:nth-child(4) { animation-delay: .12s; } main > *:nth-child(n+5) { animation-delay: .16s; }
+    .card { transition: border-color .15s ease, box-shadow .15s ease; }
+    @media (prefers-reduced-motion: reduce) { main > * { animation: none; } }
     .font-mono, [data-telemetry] {
       font-variant-numeric: tabular-nums;
     }
@@ -350,7 +413,7 @@
       width: 250px;
       transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
     }
-    @media (max-width: 1024px) {
+    @media (max-width: 1023.98px) {  /* match Tailwind lg (>=1024) so the sidebar never hides while still in flow */
       .fox-sidebar {
         transform: translateX(-100%);
         position: fixed;
@@ -361,30 +424,16 @@
         transform: translateX(0);
       }
     }
-    .sidebar-link-active {
-      background-color: #EDE8FE !important;
-      color: #6425FE !important;
-      font-weight: 700 !important;
-    }
-    .sidebar-link-active i {
-      color: #6425FE !important;
-    }
-    .sidebar-link:hover {
-      background-color: #F1F5F9;
-      color: #0F172A;
-    }
+    .sidebar-link-active { background-color: rgb(var(--accent-rgb) / .12) !important; color: var(--accent) !important; font-weight: 600 !important; }
+    .sidebar-link-active i { color: var(--accent) !important; }
+    .sidebar-link:hover { background-color: var(--soft); color: var(--ink); }
 
   </style>
 
-  <!-- Theme Configuration: Pure Clean Light Theme Only -->
+  <!-- Theme: pinned dark (control-room use); light tokens kept for print/fallback -->
   <script>
     function applyTheme() {
-      document.documentElement.classList.remove('dark');
-      try {
-        localStorage.removeItem('theme');
-        localStorage.removeItem('sentinel_theme');
-        localStorage.setItem('theme', 'light');
-      } catch (e) {}
+      document.documentElement.classList.add('dark');
     }
     function toggleTheme() {
       applyTheme();
@@ -396,23 +445,20 @@
       if (backdrop) backdrop.classList.toggle('hidden');
     }
 
-    // Force Clean Light Mode Immediately
-    document.documentElement.classList.remove('dark');
     applyTheme();
-    document.addEventListener("DOMContentLoaded", () => {
-      document.documentElement.classList.remove('dark');
-      applyTheme();
-    });
   </script>
 
   <script>
-    // Global Chart.js Light-Mode Styling Configuration
+    // Chart.js defaults from the (now dark) palette
     if (window.Chart) {
+      const p = window.getChartPalette();
       Chart.defaults.font.family = "'IBM Plex Sans', Arial, sans-serif";
-      Chart.defaults.color = "#64748B";
-      Chart.defaults.plugins.tooltip.backgroundColor = "#0F172A";
+      Chart.defaults.color = p.tickColor;
+      Chart.defaults.borderColor = p.gridColor;
+      Chart.defaults.plugins.legend.labels.color = p.legendColor;
+      Chart.defaults.plugins.tooltip.backgroundColor = "#111111";
       Chart.defaults.plugins.tooltip.titleColor = "#FFFFFF";
-      Chart.defaults.plugins.tooltip.bodyColor = "#F1F5F9";
+      Chart.defaults.plugins.tooltip.bodyColor = "#E2E8F0";
       Chart.defaults.plugins.tooltip.padding = 10;
       Chart.defaults.plugins.tooltip.cornerRadius = 8;
       Chart.defaults.plugins.tooltip.boxPadding = 4;
@@ -454,7 +500,7 @@
       <div class="space-y-5">
         <div class="flex items-center justify-between px-2">
           <a href="/dashboard" class="flex items-center gap-2.5">
-            <span class="w-8 h-8 rounded-lg flex items-center justify-center text-white text-sm" style="background:var(--accent)">
+            <span class="w-8 h-8 rounded-lg flex items-center justify-center text-white text-sm" style="background:var(--accent-fill)">
               <i class="fa-solid fa-shield-halved"></i>
             </span>
             <span class="text-[14px] font-semibold tracking-tight" style="color:var(--ink)">Disaster Sentinel</span>
@@ -509,7 +555,7 @@
             <span id="topStatusDot" class="dot" style="background:var(--live)"></span>
             <span id="topStatusText" class="tnum">No alerts</span>
           </a>
-          <button id="audioToggleBtn" onclick="toggleGlobalAudio()" class="icon-btn" data-tip="Browser siren on new alerts" aria-label="Toggle browser siren">
+          <button id="audioToggleBtn" onclick="toggleGlobalAudio()" class="icon-btn" data-tip="Browser siren · plays while the hub siren is on" aria-label="Mute browser siren">
             <i id="audioIcon" class="fa-solid fa-volume-high"></i>
           </button>
           <a href="/alerts" class="icon-btn relative" data-tip="Alerts" aria-label="Alerts">
@@ -702,33 +748,38 @@
   <!-- ========================================================================= -->
   <script>
     let globalAudioMuted = false;
-    let previousAlertCount = 0;
+    let hubBuzzerOn = false;
     const API_BASE = window.location.protocol.startsWith('http') && !['5500', '3000'].includes(window.location.port) ? '' : (window.location.port ? `http://127.0.0.1:${window.location.port}` : 'http://127.0.0.1:5001');
 
-    // Pixabay Emergency Siren Audio
+    // Browser siren mirrors the hub's physical buzzer pin: loops while it is on, stops the poll it goes off.
     const sirenAudio = new Audio("https://cdn.pixabay.com/download/audio/2022/03/13/audio_07f92ebab8.mp3?filename=freesound_community-loud-emergency-alarm-54635.mp3");
+    sirenAudio.loop = true;
 
-    function playGlobalSiren() {
-      if (globalAudioMuted) return;
-      try {
-        sirenAudio.currentTime = 0;
-        sirenAudio.play().catch(e => console.warn("Auto-play blocked", e));
-      } catch (e) {
-        console.warn("Audio playback failed", e);
+    function syncBrowserSiren(on) {
+      hubBuzzerOn = on;
+      if (on && !globalAudioMuted) {
+        if (sirenAudio.paused) sirenAudio.play().catch(e => console.warn("Auto-play blocked until the page is clicked", e));
+      } else if (!sirenAudio.paused) {
+        sirenAudio.pause(); sirenAudio.currentTime = 0;
       }
     }
 
     function toggleGlobalAudio() {
-      globalAudioMuted = !globalAudioMuted;
-      const icon = document.getElementById('audioIcon');
-      if (globalAudioMuted) {
-        icon.className = 'fa-solid fa-volume-xmark text-slate-400';
-        if (typeof sirenAudio !== 'undefined') {
-          sirenAudio.pause();
-          sirenAudio.currentTime = 0;
-        }
-      } else {
-        icon.className = 'fa-solid fa-volume-high';
+      globalAudioMuted = !globalAudioMuted;  // this browser only; the physical siren is controlled from Alarms
+      document.getElementById('audioIcon').className = globalAudioMuted ? 'fa-solid fa-volume-xmark' : 'fa-solid fa-volume-high';
+      syncBrowserSiren(hubBuzzerOn);
+    }
+
+    // Alarm controls (Overview + Hub & LoRa). dev: buzzer | strobe | all; action: on | off | auto
+    async function alarmAct(dev, action) {
+      try {
+        const res = await fetch(`${API_BASE}/api/actuators/${dev}/${action}`, { method: 'POST' });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error || 'hub refused');
+      } catch (e) {
+        alert(`Couldn't switch the alarm: ${e.message}`);
+      } finally {
+        pollTelemetryOnce();
       }
     }
 
@@ -906,7 +957,32 @@
       // Re-render on every poll, and once now if a payload is already cached.
       function onData(fn) { window.addEventListener('sentinel_data', e => fn(e.detail)); if (window.sentinel_latest_data) fn(window.sentinel_latest_data); }
 
-      return { esc, ago, cssVar, vm, all, bullet, meterLegend, chip, forecastChart, legend, onData };
+      // Alarm card body, shared by Overview and Hub & LoRa. Rows show the real pin state and who holds it.
+      function alarms(hub) {
+        const mode = hub.alarm_mode || {}, anyOn = hub.buzzer_gpio18 || hub.strobe_gpio23;
+        const held = ['buzzer', 'strobe'].some(d => mode[d] && mode[d] !== 'auto');
+        const tag = m => m === 'off' ? '<span class="chip chip-warn" data-tip="Silenced by operator. Sensors cannot switch it on until re-armed.">Silenced</span>'
+          : m === 'on' ? '<span class="chip chip-crit" data-tip="Held on by operator">Held on</span>'
+          : '<span class="chip chip-quiet" data-tip="Switches on automatically when a station goes critical">Auto</span>';
+        const rows = [['buzzer', 'Siren', 'GPIO 18 · pin 12', hub.buzzer_gpio18], ['strobe', 'Strobe', 'GPIO 23 · pin 16', hub.strobe_gpio23]].map(([dev, name, pin, on]) => `
+          <div class="flex items-center justify-between gap-3 py-2.5" style="border-top:1px solid var(--line)">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 text-[14px] font-medium" style="color:var(--ink)">${name}
+                ${on ? '<span class="chip chip-crit">On</span>' : '<span class="chip chip-quiet">Off</span>'} ${tag(mode[dev])}</div>
+              <div class="text-[12px] tnum" style="color:var(--muted)">${pin}</div>
+            </div>
+            <button class="btn btn-line" onclick="alarmAct('${dev}','${on ? 'off' : 'on'}')">${on ? 'Turn off' : 'Turn on'}</button>
+          </div>`).join('');
+        return `
+          <button class="btn w-full h-10 mb-3 text-white" style="background:${anyOn ? 'var(--crit)' : 'var(--accent-fill)'}" onclick="alarmAct('all','${anyOn ? 'off' : 'on'}')">
+            <i class="fa-solid ${anyOn ? 'fa-volume-xmark' : 'fa-bell'}"></i>${anyOn ? 'Silence siren + strobe' : 'Sound siren + strobe'}</button>
+          ${rows}
+          ${held ? `<div class="flex items-center justify-between gap-3 pt-3" style="border-top:1px solid var(--line)">
+            <span class="text-[12.5px]" style="color:var(--muted)">Manual hold · sensors can't trigger</span>
+            <button class="btn btn-ghost" onclick="alarmAct('all','auto')"><i class="fa-solid fa-rotate-left"></i>Re-arm auto</button></div>` : ''}`;
+      }
+
+      return { esc, ago, cssVar, vm, all, bullet, meterLegend, chip, forecastChart, legend, onData, alarms };
     })();
 
     let lastOkAt = null;
@@ -970,8 +1046,7 @@
 
         setStatusChrome(hub, nodes);
         setUpdated(true);
-        if (hub.active_alerts_count > previousAlertCount) playGlobalSiren();
-        previousAlertCount = hub.active_alerts_count;
+        syncBrowserSiren(!!hub.buzzer_gpio18);
 
         window.sentinel_latest_data = { hub, nodes, forecasts, incidents };
         window.dispatchEvent(new CustomEvent('sentinel_data', { detail: { hub, nodes, forecasts, incidents } }));
