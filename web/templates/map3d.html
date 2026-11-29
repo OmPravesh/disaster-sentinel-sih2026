@@ -92,20 +92,20 @@
     border-radius: 12px !important;
     overflow: hidden !important;
     box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1) !important;
-    border: 1px solid #E2E8F0 !important;
+    border: 1px solid var(--line) !important;
     font-family: inherit !important;
   }
   .maplibregl-popup-close-button {
     top: 6px !important;
     right: 8px !important;
     padding: 2px 6px !important;
-    color: #64748B !important;
+    color: var(--muted) !important;
     font-size: 14px !important;
     border-radius: 6px !important;
   }
   .maplibregl-popup-close-button:hover {
-    background-color: #F1F5F9 !important;
-    color: #0F172A !important;
+    background-color: var(--soft) !important;
+    color: var(--ink) !important;
   }
 </style>
 
@@ -279,9 +279,9 @@
         </div>
 
         <!-- 3D Topographic Analysis Box -->
-        <div class="p-3.5 rounded-xl bg-indigo-50/60 border border-indigo-200 text-indigo-900 text-xs space-y-1.5">
-          <div class="flex items-center gap-2 font-bold text-indigo-950">
-            <i class="fa-solid fa-layer-group text-indigo-600"></i>
+        <div class="p-3.5 rounded-xl text-xs space-y-1.5" style="background:rgb(var(--accent-rgb) / .08);border:1px solid rgb(var(--accent-rgb) / .22);color:var(--ink)">
+          <div class="flex items-center gap-2 font-semibold" style="color:var(--ink)">
+            <i class="fa-solid fa-layer-group" style="color:var(--accent)"></i>
             <span>3D Watershed &amp; Runoff Modeling</span>
           </div>
           <p id="topographicNote3D" class="text-slate-600 text-[11px] leading-relaxed">
@@ -575,21 +575,21 @@
       const popup = new maplibregl.Popup({ offset: [0, -48], closeButton: true })
         .setHTML(`
           <div style="width: 230px;">
-            <div style="background-color: #0F172A; color: #FFFFFF; padding: 10px 14px;">
-              <span style="font-size: 10px; font-weight: 700; text-transform: uppercase; color: #94A3B8; letter-spacing: 0.05em;">${node.id} &middot; ${node.hazard}</span>
-              <h4 style="font-size: 13px; font-weight: 700; margin-top: 2px; color: #FFFFFF;">${node.title.split('·')[0].trim()}</h4>
+            <div style="background-color: var(--soft); color: var(--ink); padding: 10px 14px;">
+              <span style="font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--muted); letter-spacing: 0.05em;">${node.id} &middot; ${node.hazard}</span>
+              <h4 style="font-size: 13px; font-weight: 700; margin-top: 2px; color: var(--ink);">${node.title.split('·')[0].trim()}</h4>
             </div>
-            <div style="padding: 12px 14px; background: #FFFFFF; font-size: 11px; color: #334155;">
+            <div style="padding: 12px 14px; background: var(--card); font-size: 11px; color: var(--ink-2);">
               <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
-                <span style="color: #64748B;">AMSL Altitude:</span>
-                <strong style="color: #0F172A; font-family: monospace;">${node.altitude}</strong>
+                <span style="color: var(--muted);">AMSL Altitude:</span>
+                <strong style="color: var(--ink); font-family: monospace;">${node.altitude}</strong>
               </div>
               <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-                <span style="color: #64748B;">Terrain Slope:</span>
-                <strong style="color: #0F172A; font-family: monospace;">${node.gradient}</strong>
+                <span style="color: var(--muted);">Terrain Slope:</span>
+                <strong style="color: var(--ink); font-family: monospace;">${node.gradient}</strong>
               </div>
-              <div style="border-top: 1px solid #E2E8F0; padding-top: 6px; display: flex; justify-content: space-between; align-items: baseline;">
-                <span style="color: #64748B;">Reading:</span>
+              <div style="border-top: 1px solid var(--line); padding-top: 6px; display: flex; justify-content: space-between; align-items: baseline;">
+                <span style="color: var(--muted);">Reading:</span>
                 <span style="font-size: 13px; font-weight: 800; color: ${node.color}; font-family: monospace;">${node.metricValue}</span>
               </div>
             </div>
@@ -807,7 +807,38 @@
     const icon = document.getElementById('inspectorIcon3D');
     iconContainer.className = `w-8 h-8 rounded-xl ${node.iconBg} ${node.iconColor} flex items-center justify-center text-sm border border-slate-200`;
     icon.className = `fa-solid ${node.icon}`;
+    live3D();
   }
+
+  // Live overlay: reading, status, radio and battery come from the hub, not the static demo config
+  const BADGE3D = {
+    off:  ['No signal', 'bg-amber-50 text-amber-700 border-amber-200'],
+    crit: ['Critical',  'bg-rose-50 text-rose-700 border-rose-200'],
+    warn: ['Warning',   'bg-amber-50 text-amber-700 border-amber-200'],
+    ok:   ['Normal',    'bg-emerald-50 text-emerald-700 border-emerald-200'] };
+  function live3D() {
+    const d = window.sentinel_latest_data, cfg = NODES_CONFIG[activeSectorKey] || NODES_CONFIG.sld2;  // panel starts on SLD2 in overview
+    if (!window.ui || !d || !cfg || !d.nodes[cfg.id]) return;
+    const v = ui.vm(cfg.id, d.nodes[cfg.id], d.forecasts[cfg.id]), m = v.m;
+    const st = !v.live ? 'off' : v.state;
+    const badge = document.getElementById('inspectorStatusBadge3D');
+    badge.textContent = BADGE3D[st][0];
+    badge.className = `text-[11px] font-semibold px-2.5 py-0.5 rounded-full border uppercase ${BADGE3D[st][1]}`;
+    document.getElementById('metricLabel3D').textContent = `${m.metric}:`;
+    document.getElementById('metricThreshold3D').textContent = `Critical ${m.lower ? '<' : '>'} ${fmtNum(v.crit, m.dp)} ${m.unit}`;
+    document.getElementById('metricValue3D').textContent = v.everSeen ? `${fmtNum(v.value, m.dp)} ${m.unit}` : '—';
+    const risk = document.getElementById('metricRiskLevel3D');
+    risk.textContent = !v.live ? 'No data' : v.risk != null ? `${fmtNum(v.risk, v.risk < 10 ? 1 : 0)}% breach risk` : BADGE3D[st][0];
+    risk.className = `text-xs font-semibold uppercase ${st === 'crit' ? 'text-rose-600' : st === 'ok' ? 'text-emerald-600' : 'text-amber-600'}`;
+    if (st !== 'ok') document.getElementById('topographicNote3D').textContent = !v.live
+      ? (v.everSeen ? `No packet for ${ui.ago(v.lastAgo)}. Terrain model shown; readings are the last received.` : 'Waiting for the first packet from this station.')
+      : 'Reading is past a limit. Check the slope and drainage below this station.';
+    const lora = document.getElementById('specsLora3D');
+    lora.textContent = v.live && v.rssi != null ? `433 MHz · RSSI ${v.rssi} dBm` : 'No signal';
+    lora.className = `font-medium ${v.live ? 'text-emerald-600' : 'text-amber-600'}`;
+    document.getElementById('specsBattery3D').textContent = v.live && v.battery != null ? `${v.battery}% Solar LiPo` : '—';
+  }
+  document.addEventListener("DOMContentLoaded", () => ui.onData(live3D));  // ui is defined by base.html after this block
 
   // Fullscreen Toggle
   function toggle3DFullscreen() {
@@ -846,7 +877,6 @@
           if (s && s.Water_Distance_m !== undefined) {
             NODES_CONFIG.fld1.metricValue = s.Water_Distance_m.toFixed(2) + ' m';
             if (activeSectorKey === 'fld1') {
-              document.getElementById('metricValue3D').textContent = NODES_CONFIG.fld1.metricValue;
             }
           }
         }
@@ -858,7 +888,6 @@
             NODES_CONFIG.sld2.metricValue = (s.Soil_Saturation * 100).toFixed(1) + '%';
             if (activeSectorKey === 'sld2') {
               document.getElementById('metricGradient3D').textContent = NODES_CONFIG.sld2.gradient;
-              document.getElementById('metricValue3D').textContent = NODES_CONFIG.sld2.metricValue;
             }
           }
         }
@@ -868,7 +897,6 @@
           if (s && s['Temperature[C]'] !== undefined) {
             NODES_CONFIG.fir3.metricValue = s['Temperature[C]'].toFixed(1) + '°C';
             if (activeSectorKey === 'fir3') {
-              document.getElementById('metricValue3D').textContent = NODES_CONFIG.fir3.metricValue;
             }
           }
         }
@@ -878,7 +906,6 @@
           if (s && s.pm25 !== undefined) {
             NODES_CONFIG.pol4.metricValue = s.pm25.toFixed(1) + ' µg/m³';
             if (activeSectorKey === 'pol4') {
-              document.getElementById('metricValue3D').textContent = NODES_CONFIG.pol4.metricValue;
             }
           }
         }

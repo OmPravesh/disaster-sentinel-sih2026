@@ -43,7 +43,8 @@
     <h2 class="text-[15px] font-semibold">Recent readings</h2>
     <span class="text-[12px]" style="color:var(--muted)">last 20 hub samples</span>
   </div>
-  <div class="relative h-56 touch-pan-y"><canvas id="hChart" aria-label="Recent readings"></canvas></div>
+  <div class="relative h-56 touch-pan-y"><canvas id="hChart" aria-label="Recent readings"></canvas>
+    <p id="hEmpty" class="hidden absolute inset-0 flex items-center justify-center text-[13px]" style="color:var(--muted)">No readings yet · waiting for station packets</p></div>
 </section>
 {% endblock %}
 
@@ -62,6 +63,7 @@
 
   function renderHistory(v) {
     const vals = history.map(h => h[HIST_KEY[v.id]]);
+    document.getElementById('hEmpty').classList.toggle('hidden', history.length > 0);
     const muted = ui.cssVar('--muted'), grid = ui.cssVar('--line');
     const data = { labels: history.map(h => h.time), datasets: [
       { data: vals, borderColor: ui.cssVar('--accent'), borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 4, tension: .25 },

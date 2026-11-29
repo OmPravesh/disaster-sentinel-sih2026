@@ -155,8 +155,17 @@ def parse_and_forward(port_name: str, line: str, api_url: str):
 
 def listen_port(port_name: str, baud: int, api_url: str, stop_event: threading.Event):
     try:
-        ser = serial.Serial(port_name, baud, timeout=1)
-        safe_print(f"  [CONNECTED] {port_name} @ {baud} baud")
+        # Open with DTR/RTS released: the default open asserts both, which on ESP32 auto-reset boards
+        # can leave the node in download mode (silent). Then one clean EN pulse starts the firmware.
+        ser = serial.Serial()
+        ser.port, ser.baudrate, ser.timeout = port_name, baud, 1
+        ser.dtr = False
+        ser.rts = False
+        ser.open()
+        ser.rts = True
+        time.sleep(0.15)
+        ser.rts = False
+        safe_print(f"  [CONNECTED] {port_name} @ {baud} baud (node reset into run mode)")
     except Exception as e:
         safe_print(f"  [ERROR] Could not open {port_name}: {e}")
         return

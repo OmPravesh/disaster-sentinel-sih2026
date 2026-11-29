@@ -159,28 +159,39 @@ CAD, STEP, STL, print settings, bill of materials and the assembly guide are in 
 
 ---
 
-### [G] Sentinel Universal Node PCB — SUN-1 rev A (In Development · Hardware v2.0)
+### [G] Sentinel Universal Node PCB — SUN-1 rev B (Ready to Order · Hardware v2.0)
 
 We are developing our own PCB: **one universal board that can become any of the four nodes** (Flood, Landslide, Fire, Pollution). Sensors plug into labelled, keyed ports, and the board is configured for its node type, so one PCB design serves the whole network.
 
-> SUN-1 is under development and kept separate from the running system. The four deployed nodes (FLD1, SLD2, FIR3, POL4), their firmware and the Jetson gateway are unchanged. It will be integrated after prototype testing.
+> SUN-1 is kept separate from the running system. The four deployed nodes (FLD1, SLD2, FIR3, POL4), their firmware and the Jetson gateway are unchanged. It will be integrated after prototype testing.
 
-| 3D Render | Top View & Port Labels |
+| 3D Render | Top View, Component Labels & Port Pinouts |
 |:---:|:---:|
 | ![SUN-1 Universal Node PCB 3D render](project_images/sun1_pcb_3d.png) | ![SUN-1 Universal Node PCB top view](project_images/sun1_pcb_top.png) |
-| *Compact 2-layer board with ESP32-S3, LoRa radio (same network as the current gateway), and solar / USB-C battery charging.* | *Plug-in sensor ports for analog, digital, I2C and UART sensors, plus a display connector.* |
+| *Compact 100 × 80 mm 2-layer board: ESP32-S3, LoRa radio (same network as the current gateway), solar / USB-C battery charging, with 3D models of every part.* | *Every connector pin is named on the board, every part carries its reference, and diodes, LEDs and chips show their polarity / pin-1 marks.* |
 
-| Copper Traces (Top = red, Bottom = blue) | Schematic Overview |
+| Bottom Side | Copper Traces (Top = red, Bottom = blue) |
 |:---:|:---:|
-| ![SUN-1 copper traces](project_images/sun1_copper_traces.png) | ![SUN-1 schematic](project_images/sun1_schematic.png) |
-| *Two-layer routing with ground pours on both sides and an antenna keep-out area. Passes KiCad design-rule checks.* | *Schematic organised into functional blocks: power input, charging and protection, regulation, MCU, LoRa, and the sensor ports. Passes the electrical rules check.* |
+| ![SUN-1 Universal Node PCB bottom view](project_images/sun1_pcb_bottom.png) | ![SUN-1 copper traces](project_images/sun1_copper_traces.png) |
+| *All parts on the top side for single-side machine assembly; ground pour and stitching vias on the bottom.* | *Clean 0/45/90-degree routing, ground pours on both layers, and a keep-out under the ESP32 antenna.* |
+
+| Top Copper Layer | Bottom Copper Layer |
+|:---:|:---:|
+| ![SUN-1 top copper layer](project_images/sun1_copper_top.png) | ![SUN-1 bottom copper layer](project_images/sun1_copper_bottom.png) |
+| *USB-C sits beside the ESP32's USB pins; the USB data pair is routed as a matched pair with no vias.* | *Bottom layer: mostly a continuous ground plane, crossed by short signal links.* |
+
+| Schematic (power input, charger and battery protection sheet) |
+|:---:|
+| ![SUN-1 schematic](project_images/sun1_schematic.png) |
+| *The schematic is split into an overview page plus six sheets (power, regulators, MCU, radio and display, and two sensor-port sheets), with a short explanation on every block.* |
 
 **What SUN-1 improves over the breadboard nodes:**
-- Built-in battery protection and temperature-safe charging for sealed outdoor enclosures.
-- Sensor power switched off during deep sleep, for much longer battery life.
-- Protected sensor inputs, so 5 V sensors can't damage the microcontroller.
+- Built-in battery protection, reverse-polarity protection and temperature-safe charging for sealed outdoor enclosures.
+- Sensor power switched off during deep sleep, with soft-start so switching sensors on never resets the microcontroller.
+- Protected sensor inputs, so 5 V sensors can't damage the microcontroller, and ESD protection on external sensor cables.
 - Battery and solar monitoring on board.
 - One board design for every hazard type, which simplifies manufacturing and maintenance.
+- Every component is in stock at JLCPCB. The design passes the electrical rules check, design rules check and board function tests, and its key circuits were simulated.
 
 ---
 
