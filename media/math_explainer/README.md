@@ -1,33 +1,35 @@
 # Disaster Sentinel — 3D + maths explainer series
 
+All rendered videos (1080p60) and subtitles are on the [**Tutorial videos release**](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/tag/tutorial-videos-v1). Rendered files are kept out of git (`out/` is ignored).
+
 A 3Blue1Brown-style series that follows one reading from the river to the AI, built with
 [ManimGX](https://github.com/academa-labs/manimgx) (Manim CE API, Rust/wgpu renderer) and narrated
 with the open-source [Kokoro](https://github.com/hexgrad/kokoro) TTS (`am_michael`, Apache-2.0).
 
-| Part | Topic | Status |
-|------|-------|--------|
-| 1 | How a machine feels the world: sensors → ESP32 (analog/ADC, ultrasonic, I²C, SPI) | done |
-| 2 | How a machine notices something is wrong: baseline (Welford), z-score, sigmoid, 3-layer vote, priority packet | done |
-| 3 | How 29 bytes cross the mountains: wavelength, dB, path loss, chirps, dechirp + FFT gain, airtime, CRC-16 | done |
-| 4 | How a forest of questions makes a decision: features, Gini, trees, bootstrap, voting, importances (real flood model) | done |
-| 5 | How a network learns to see the future: neurons, recurrence, GRU gates, real hidden states (PCA), forecast, training | done |
+| Part | Topic | Video |
+|------|-------|-------|
+| 1 | How a machine feels the world: sensors → ESP32 (analog/ADC, ultrasonic, I²C, SPI) | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/part1.mp4) · [srt](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/part1.srt) |
+| 2 | How a machine notices something is wrong: baseline (Welford), z-score, sigmoid, 3-layer vote, priority packet | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/part2.mp4) · [srt](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/part2.srt) |
+| 3 | How 29 bytes cross the mountains: wavelength, dB, path loss, chirps, dechirp + FFT gain, airtime, CRC-16 | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/part3.mp4) · [srt](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/part3.srt) |
+| 4 | How a forest of questions makes a decision: features, Gini, trees, bootstrap, voting, importances (real flood model) | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/part4.mp4) · [srt](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/part4.srt) |
+| 5 | How a network learns to see the future: neurons, recurrence, GRU gates, real hidden states (PCA), forecast, training | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/part5.mp4) · [srt](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/part5.srt) |
 
 The node series opens the other three nodes the way Part 1 opens the flood node. Every number comes from that node's firmware.
 
-| Episode | Topic | Status |
-|---------|-------|--------|
-| `node_fire` | FIR3: Planck/Wien and the IR flame sensor, MQ-2 tin-dioxide gas sensing, BME280 oversampling + IIR, vote, packet | done |
-| `node_landslide` | SLD2: factor of safety + pore water, MEMS accelerometer, 3D tilt (atan2), 6 bytes ÷ 4096, smoothing, capacitive soil probe, pressure, vote, packet | done |
-| `node_pollution` | POL4: MQ-135, 0–500 scale and AQI bands, GP2Y1010 light scattering and pulse timing, shared SPI (chip select), RGB565 screen, two-layer vote, packet | done |
+| Episode | Topic | Video |
+|---------|-------|-------|
+| `node_fire` | FIR3: Planck/Wien and the IR flame sensor, MQ-2 tin-dioxide gas sensing, BME280 oversampling + IIR, vote, packet | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/node_fire.mp4) · [srt](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/node_fire.srt) |
+| `node_landslide` | SLD2: factor of safety + pore water, MEMS accelerometer, 3D tilt (atan2), 6 bytes ÷ 4096, smoothing, capacitive soil probe, pressure, vote, packet | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/node_landslide.mp4) · [srt](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/node_landslide.srt) |
+| `node_pollution` | POL4: MQ-135, 0–500 scale and AQI bands, GP2Y1010 light scattering and pulse timing, shared SPI (chip select), RGB565 screen, two-layer vote, packet | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/node_pollution.mp4) · [srt](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/node_pollution.srt) |
 
 `nodes_common.py` holds the 3D sensor models and packet helpers shared by the node episodes.
 
 The software series explains the hub and the dashboard (`soft_common.py` holds the architecture diagram and terminal/screenshot helpers):
 
-| Episode | Topic | Status |
-|---------|-------|--------|
-| `software_a` | Architecture map, what a Jetson is, Linux processes and device files, IP/ports/TCP/HTTP, SSH (Diffie–Hellman, tunnel), SPI register talk with the SX1278, struct.unpack + CRC → JSON, the listener pipeline | done |
-| `software_b` | Flask routes and the API, inside `/api/telemetry` (window, scaling, RF, GRU, hard limits), browser polling, a real dashboard tour, alarms (GPIO, transistor, relay, SIM800L AT commands), hands-on commands, reliability | done |
+| Episode | Topic | Video |
+|---------|-------|-------|
+| `software_a` | Architecture map, what a Jetson is, Linux processes and device files, IP/ports/TCP/HTTP, SSH (Diffie–Hellman, tunnel), SPI register talk with the SX1278, struct.unpack + CRC → JSON, the listener pipeline | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/software_a.mp4) · [srt](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/software_a.srt) |
+| `software_b` | Flask routes and the API, inside `/api/telemetry` (window, scaling, RF, GRU, hard limits), browser polling, a real dashboard tour, alarms (GPIO, transistor, relay, SIM800L AT commands), hands-on commands, reliability | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/software_b.mp4) · [srt](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/software_b.srt) |
 
 Screenshots in `software/shots/` were captured from `web/server.py` running drills, with place names replaced by generic labels.
 
