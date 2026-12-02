@@ -1,0 +1,11 @@
+.venv/
+.venv-tts/
+tools/
+renders/
+drafts/
+out/
+test/
+voicetest/
+*/voice/
+*.log
+__pycache__/

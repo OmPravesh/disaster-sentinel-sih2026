@@ -33,6 +33,27 @@ The Jetson runs **layered sensor confirmation** and a **PyTorch GRU neural netwo
 
 
 
+## Tutorial Videos
+
+Narrated 3D + maths explainers (1080p, English narration) that walk through the whole system, from the sensors to the dashboard. All videos are on the [**Tutorial videos release**](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/tag/tutorial-videos-v1); the source for every scene is in [`media/math_explainer/`](media/math_explainer/).
+
+**Start here:** [▶ 2-minute 3D overview](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/disaster_sentinel_explainer.mp4)
+
+| Video | What it covers | Length | Links |
+|---|---|---|---|
+| **Part 1**: How a machine feels the world | Sensors → ESP32: analog/ADC, ultrasonic, I²C, SPI | 15:08 | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/part1.mp4) · [subtitles](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/part1.srt) |
+| **Part 2**: How a machine notices something is wrong | Baseline, z-score, sigmoid, 3-layer vote, priority packet | 10:17 | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/part2.mp4) · [subtitles](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/part2.srt) |
+| **Part 3**: How 29 bytes cross the mountains | LoRa: wavelength, dB, path loss, chirps, FFT, airtime, CRC-16 | 11:34 | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/part3.mp4) · [subtitles](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/part3.srt) |
+| **Part 4**: How a forest of questions makes a decision | Random forest: features, Gini, trees, voting, importances | 7:38 | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/part4.mp4) · [subtitles](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/part4.srt) |
+| **Part 5**: How a network learns to see the future | GRU: neurons, recurrence, gates, hidden states, forecast, training | 8:53 | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/part5.mp4) · [subtitles](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/part5.srt) |
+| **Fire node** (FIR3) | IR flame sensor, MQ-2 gas sensing, BME280, vote, packet | 9:46 | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/node_fire.mp4) · [subtitles](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/node_fire.srt) |
+| **Landslide node** (SLD2) | Factor of safety, MEMS accelerometer, 3D tilt, soil probe, pressure | 13:52 | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/node_landslide.mp4) · [subtitles](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/node_landslide.srt) |
+| **Pollution node** (POL4) | MQ-135, AQI bands, GP2Y1010 dust sensor, shared SPI, TFT screen | 8:54 | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/node_pollution.mp4) · [subtitles](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/node_pollution.srt) |
+| **Software A**: From radio waves to a web server | Architecture, Jetson, Linux, IP/ports/HTTP, SSH + tunnel, SX1278 over SPI, decoding | 13:47 | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/software_a.mp4) · [subtitles](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/software_a.srt) |
+| **Software B**: From the server to your screen | Flask API, AI on every packet, browser polling, dashboard tour, alarms + SMS, hands-on | 10:46 | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/software_b.mp4) · [subtitles](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/software_b.srt) |
+
+Parts 1–5 follow one flood reading from the river to the AI. The node episodes do the same for the other three nodes, and the two software episodes explain the Jetson, the API and how to open the dashboard from a laptop over SSH.
+
 ## Project Gallery & Hardware Showcase
 
 All visual assets, circuit schematics, dashboard telemetry, and hardware photographs are cataloged in [`project_images/`](project_images/).
@@ -438,6 +459,8 @@ cd firmware/node_pollution && pio run -t upload
 | `hardware/enclosures/` | IP65 3D-printed enclosures for all 4 nodes: SolidWorks parts/assemblies, STEP, STL, renders, build scripts and assembly guide |
 | `hardware_pinout_guide.md` | Full hardware pin wiring and power circuit reference |
 | `simulation/` | Scenario scripts to simulate disaster events for testing |
+| `media/math_explainer/` | Tutorial video series: ManimGX scenes, narration scripts and render pipeline (videos on the release) |
+| `media/explainer_video/` | Blender build scripts and storyboard for the short 3D overview video |
 
 ---
 
