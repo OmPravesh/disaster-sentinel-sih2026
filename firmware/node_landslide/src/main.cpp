@@ -58,6 +58,7 @@ Adafruit_BMP280 bmp(&Wire1);
 bool mpu_found = false;
 uint8_t mpu_address = 0x68;
 uint8_t mpu_chip_id = 0x00;
+TwoWire* mpuBus = &Wire;   // MPU lives on Bus 0 (21/22) or, if that path is dead, shares Bus 1 (25/26)
 
 bool bme_found = false;
 bool is_bmp = false;
@@ -85,42 +86,44 @@ uint16_t calculate_crc16(const uint8_t* data, size_t length) {
 // BUS 0 (WIRE: GPIO 21/22) HELPER FOR MPU-6500
 // ============================================================
 uint8_t read_mpu_register(uint8_t addr, uint8_t reg) {
-    Wire.beginTransmission(addr);
-    Wire.write(reg);
-    if (Wire.endTransmission(false) != 0) {
+    mpuBus->beginTransmission(addr);
+    mpuBus->write(reg);
+    if (mpuBus->endTransmission(false) != 0) {
         return 0xFF;
     }
-    if (Wire.requestFrom((uint8_t)addr, (uint8_t)1, (uint8_t)true) == 1) {
-        return Wire.read();
+    if (mpuBus->requestFrom((uint8_t)addr, (uint8_t)1, (uint8_t)true) == 1) {
+        return mpuBus->read();
     }
     return 0xFF;
 }
 
 bool try_init_mpu() {
+  for (TwoWire* bus : {&Wire, &Wire1}) {
+    mpuBus = bus;
     for (uint8_t addr : {0x68, 0x69}) {
         uint8_t who = read_mpu_register(addr, 0x75);
         if (who != 0xFF && who != 0x00) {
             mpu_chip_id = who;
 
             // Wake up MPU
-            Wire.beginTransmission(addr);
-            Wire.write(0x6B);
-            Wire.write(0x01);
-            Wire.endTransmission(true);
+            mpuBus->beginTransmission(addr);
+            mpuBus->write(0x6B);
+            mpuBus->write(0x01);
+            mpuBus->endTransmission(true);
             delay(10);
 
             // Configure Accelerometer to ±8G
-            Wire.beginTransmission(addr);
-            Wire.write(0x1C);
-            Wire.write(0x10);
-            Wire.endTransmission(true);
+            mpuBus->beginTransmission(addr);
+            mpuBus->write(0x1C);
+            mpuBus->write(0x10);
+            mpuBus->endTransmission(true);
             delay(10);
 
             // Configure DLPF to 44Hz
-            Wire.beginTransmission(addr);
-            Wire.write(0x1A);
-            Wire.write(0x03);
-            Wire.endTransmission(true);
+            mpuBus->beginTransmission(addr);
+            mpuBus->write(0x1A);
+            mpuBus->write(0x03);
+            mpuBus->endTransmission(true);
             delay(10);
 
             mpu_found = true;
@@ -131,12 +134,15 @@ bool try_init_mpu() {
             else if (who >= 0x70 && who <= 0x73) chip_name = "MPU-6500";
             else if (who == 0x98 || who == 0x75) chip_name = "MPU-9250";
 
-            Serial.printf("  🎉 ✅ Bus 0 (GPIO 21/22): %s (ID=0x%02X) ACTIVE on 0x%02X!\n",
+            Serial.printf("  🎉 ✅ %s: %s (ID=0x%02X) ACTIVE on 0x%02X!\n",
+                          bus == &Wire ? "Bus 0 (GPIO 21/22)" : "Bus 1 (GPIO 25/26, shared with BMP280)",
                           chip_name, who, addr);
             return true;
         }
     }
-    return false;
+  }
+  mpuBus = &Wire;
+  return false;
 }
 
 float read_tilt_angle() {
@@ -151,13 +157,13 @@ float read_tilt_angle() {
     int valid_samples = 0;
 
     for (int i = 0; i < 5; i++) {
-        Wire.beginTransmission(mpu_address);
-        Wire.write(0x3B);
-        if (Wire.endTransmission(false) == 0) {
-            if (Wire.requestFrom((int)mpu_address, 6, (int)true) == 6) {
-                int16_t rawX = (Wire.read() << 8) | Wire.read();
-                int16_t rawY = (Wire.read() << 8) | Wire.read();
-                int16_t rawZ = (Wire.read() << 8) | Wire.read();
+        mpuBus->beginTransmission(mpu_address);
+        mpuBus->write(0x3B);
+        if (mpuBus->endTransmission(false) == 0) {
+            if (mpuBus->requestFrom((int)mpu_address, 6, (int)true) == 6) {
+                int16_t rawX = (mpuBus->read() << 8) | mpuBus->read();
+                int16_t rawY = (mpuBus->read() << 8) | mpuBus->read();
+                int16_t rawZ = (mpuBus->read() << 8) | mpuBus->read();
 
                 ax_sum += (float)rawX / 4096.0f;
                 ay_sum += (float)rawY / 4096.0f;
@@ -278,33 +284,87 @@ void setup() {
 
     // --- BUS 0 INITIALIZATION (MPU: GPIO 21 / 22) ---
     Serial.println("\n--- Initializing Bus 0 (Wire: SDA=GPIO21, SCL=GPIO22) ---");
-    Wire.begin(MPU_SDA, MPU_SCL);
-    Wire.setClock(100000);
-    Wire.setTimeOut(100);
-    delay(50);
+    // Idle I2C lines must sit HIGH (pull-ups on the sensor board). LOW = sensor unpowered or no pull-ups.
+    // With the ESP32's weak internal pull-down on, only a real, powered sensor board (stronger pull-up) keeps
+    // the line HIGH. LOW here = nothing electrically connected to that GPIO (open wire / wrong pin).
+    pinMode(MPU_SDA, INPUT_PULLDOWN); pinMode(MPU_SCL, INPUT_PULLDOWN); delay(5);
+    int sda_idle = digitalRead(MPU_SDA), scl_idle = digitalRead(MPU_SCL);
+    Serial.printf("  Line check (pull-down test): SDA(GPIO%d)=%s  SCL(GPIO%d)=%s\n",
+                  MPU_SDA, sda_idle ? "HIGH = board connected" : "LOW = NOT CONNECTED",
+                  MPU_SCL, scl_idle ? "HIGH = board connected" : "LOW = NOT CONNECTED");
+    pinMode(MPU_SDA, INPUT); pinMode(MPU_SCL, INPUT);
 
-    for (uint8_t a = 1; a < 127; a++) {
-        Wire.beginTransmission(a);
-        if (Wire.endTransmission(true) == 0) {
-            Serial.printf("  ⭐ Bus 0 Device at 0x%02X\n", a);
+    // Scan as wired; if nothing answers, try SDA/SCL swapped (the most common wiring slip) and keep what works.
+    const uint8_t pinsets[2][2] = {{MPU_SDA, MPU_SCL}, {MPU_SCL, MPU_SDA}};
+    for (int ps = 0; ps < 2; ps++) {
+        if (ps == 1) { Wire.end(); Serial.println("  Nothing on Bus 0 — retrying with SDA/SCL swapped..."); }
+        Wire.begin(pinsets[ps][0], pinsets[ps][1]);
+        Wire.setClock(100000);
+        Wire.setTimeOut(100);
+        delay(50);
+        int found = 0;
+        for (uint8_t a = 1; a < 127; a++) {
+            Wire.beginTransmission(a);
+            if (Wire.endTransmission(true) == 0) {
+                Serial.printf("  ⭐ Bus 0 Device at 0x%02X (SDA=GPIO%d, SCL=GPIO%d)\n", a, pinsets[ps][0], pinsets[ps][1]);
+                found++;
+            }
+        }
+        if (found) {
+            if (ps == 1) Serial.println("  ⚠️ Bus 0 answers only with SDA/SCL SWAPPED: running swapped. Rewire SDA->GPIO21, SCL->GPIO22.");
+            break;
+        }
+        if (!found && ps == 1) {
+            Wire.end(); Wire.begin(MPU_SDA, MPU_SCL); Wire.setClock(100000); Wire.setTimeOut(100);
+            Serial.println("  ❌ No I2C device on GPIO21/22 either way: check MPU VCC->3.3V, GND, SDA->GPIO21, SCL->GPIO22.");
         }
     }
-    try_init_mpu();
 
     // --- BUS 1 INITIALIZATION (BME: GPIO 25 / 26) ---
     Serial.println("\n--- Initializing Bus 1 (Wire1: SDA=GPIO25, SCL=GPIO26) ---");
-    Wire1.begin(BME_SDA, BME_SCL);
-    Wire1.setClock(100000);
-    Wire1.setTimeOut(100);
-    delay(50);
-
-    for (uint8_t a = 1; a < 127; a++) {
-        Wire1.beginTransmission(a);
-        if (Wire1.endTransmission(true) == 0) {
-            Serial.printf("  ⭐ Bus 1 Device at 0x%02X\n", a);
+    pinMode(BME_SDA, INPUT_PULLDOWN); pinMode(BME_SCL, INPUT_PULLDOWN); delay(5);
+    Serial.printf("  Line check (pull-down test): SDA(GPIO%d)=%s  SCL(GPIO%d)=%s\n",
+                  BME_SDA, digitalRead(BME_SDA) ? "HIGH = board connected" : "LOW = NOT CONNECTED",
+                  BME_SCL, digitalRead(BME_SCL) ? "HIGH = board connected" : "LOW = NOT CONNECTED");
+    pinMode(BME_SDA, INPUT); pinMode(BME_SCL, INPUT);
+    // Up to 4 attempts until something answers: normal -> bus recovery -> slow + internal pull-ups -> SDA/SCL swapped.
+    for (int attempt = 0; attempt < 4; attempt++) {
+        uint8_t sda = attempt == 3 ? BME_SCL : BME_SDA, scl = attempt == 3 ? BME_SDA : BME_SCL;
+        if (attempt > 0) Wire1.end();
+        if (attempt == 1) {
+            // Free a chip stuck mid-byte (e.g. wires pulled while powered): 9 SCL pulses, then a STOP
+            Serial.println("  Bus 1 silent: bus recovery (9 clocks + STOP)...");
+            pinMode(BME_SDA, INPUT_PULLUP); pinMode(BME_SCL, OUTPUT_OPEN_DRAIN);
+            for (int i = 0; i < 9; i++) { digitalWrite(BME_SCL, LOW); delayMicroseconds(10); digitalWrite(BME_SCL, HIGH); delayMicroseconds(10); }
+            pinMode(BME_SDA, OUTPUT_OPEN_DRAIN); digitalWrite(BME_SDA, LOW); delayMicroseconds(10);
+            digitalWrite(BME_SCL, HIGH); delayMicroseconds(10); digitalWrite(BME_SDA, HIGH); delayMicroseconds(10);
+        }
+        if (attempt == 2) Serial.println("  Bus 1 silent: retrying at 10 kHz with internal pull-ups...");
+        if (attempt == 3) Serial.println("  Bus 1 silent: retrying with SDA/SCL swapped...");
+        Wire1.begin(sda, scl);
+        if (attempt >= 2) { pinMode(sda, INPUT_PULLUP); pinMode(scl, INPUT_PULLUP); Wire1.begin(sda, scl); }
+        Wire1.setClock(attempt >= 2 ? 10000 : 100000);
+        Wire1.setTimeOut(100);
+        delay(50);
+        int found = 0;
+        for (uint8_t a = 1; a < 127; a++) {
+            Wire1.beginTransmission(a);
+            if (Wire1.endTransmission(true) == 0) {
+                Serial.printf("  ⭐ Bus 1 Device at 0x%02X (attempt %d)\n", a, attempt);
+                found++;
+            }
+        }
+        if (found) {
+            if (attempt == 3) Serial.println("  ⚠️ Bus 1 works only SWAPPED: BMP280 SDA/SCL are crossed (running swapped).");
+            break;
+        }
+        if (attempt == 3) {  // nothing helped: back to normal wiring so hot-plug re-probes keep working
+            Wire1.end(); Wire1.begin(BME_SDA, BME_SCL); Wire1.setClock(100000); Wire1.setTimeOut(100);
+            Serial.println("  ❌ No device on Bus 1 after recovery, slow clock and swap: BMP280 chip not responding.");
         }
     }
     try_init_bme();
+    if (!try_init_mpu()) Serial.println("  ❌ MPU6050 not found on Bus 0 or Bus 1.");
 
     // --- LoRa SX1278 SPI INITIALIZATION ---
     Serial.println("\n--- Initializing LoRa SX1278 (SPI) ---");

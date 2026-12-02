@@ -52,7 +52,7 @@
 </section>
 
 <!-- 2. Station board: where problems show, with the action on the row -->
-<section class="card pt-4 pb-1" data-live>
+<section class="card board pt-4 pb-1" data-live>
   <div class="flex items-center justify-between px-5 pb-3">
     <div class="flex flex-wrap items-center gap-x-5 gap-y-1"><h2 class="text-[15px] font-semibold" style="color:var(--ink)">Stations</h2><span id="meterLegend"></span></div>
     <a href="/monitoring" class="btn btn-ghost">Live telemetry <i class="fa-solid fa-arrow-right text-[11px]"></i></a>
@@ -89,7 +89,6 @@
     <div class="card p-5" data-live>
       <div class="flex items-center justify-between mb-2">
         <h2 class="text-[15px] font-semibold" style="color:var(--ink)">Alarms</h2>
-        <button onclick="allActuatorsOff()" class="btn btn-ghost">All off</button>
       </div>
       <div id="actRows"></div>
     </div>
@@ -113,7 +112,6 @@
   let chart = null;
   let selected = null;          // station shown in the chart
   let userPicked = false;       // after a click, don't auto-switch to the worst station
-  let pending = { buzzer: null, strobe: null };   // optimistic actuator state until the hub confirms
 
   const { esc, ago, bullet } = ui;
 
@@ -143,9 +141,11 @@
     setKpi('kpiLive', live.length < vms.length ? 'is-warn' : null, `${live.length} / ${vms.length}`,
       live.length ? `weakest ${weakest} dBm` : 'no packets');
 
-    const bz = pending.buzzer ?? !!hub.buzzer_gpio18, st = pending.strobe ?? !!hub.strobe_gpio23;
+    const bz = !!hub.buzzer_gpio18, st = !!hub.strobe_gpio23;
     const val = bz && st ? 'On' : bz ? 'Siren on' : st ? 'Strobe on' : 'Off';
-    setKpi('kpiAlarm', (bz || st) ? 'is-crit' : null, val, 'auto on critical');
+    const md = Object.values(hub.alarm_mode || {});
+    setKpi('kpiAlarm', (bz || st) ? 'is-crit' : md.includes('off') ? 'is-warn' : null, val,
+      md.includes('off') ? 'silenced · re-arm in Alarms' : md.includes('on') ? 'held on by operator' : 'auto on critical');
   }
 
   // ---------- Station board ----------
@@ -217,22 +217,7 @@
 
   // ---------- Alarms ----------
   function renderActuators(hub) {
-    const rows = [
-      { dev: 'buzzer', name: 'Siren', pin: 'GPIO 18 · pin 12', on: pending.buzzer ?? !!hub.buzzer_gpio18 },
-      { dev: 'strobe', name: 'Strobe', pin: 'GPIO 23 · pin 16', on: pending.strobe ?? !!hub.strobe_gpio23 }
-    ];
-    document.getElementById('actRows').innerHTML = rows.map(r => `
-      <div class="flex items-center justify-between gap-3 py-2.5" style="border-top:1px solid var(--line)">
-        <div class="min-w-0">
-          <div class="flex items-center gap-2 text-[14px] font-medium" style="color:var(--ink)">
-            ${r.name} ${r.on ? '<span class="chip chip-crit">On</span>' : '<span class="chip chip-quiet">Off</span>'}
-          </div>
-          <div class="text-[12px] tnum" style="color:var(--muted)">${r.pin}</div>
-        </div>
-        <button class="btn ${r.on ? 'btn-line' : 'btn-line'}" onclick="setActuator('${r.dev}','${r.on ? 'off' : 'on'}')">
-          ${r.on ? 'Turn off' : 'Turn on'}
-        </button>
-      </div>`).join('');
+    document.getElementById('actRows').innerHTML = ui.alarms(hub);
   }
 
   // ---------- Incidents ----------
@@ -288,29 +273,6 @@
   document.getElementById('fcLegend').innerHTML = ui.legend;
   document.getElementById('meterLegend').innerHTML = ui.meterLegend;
   ui.onData(render);
-
-  // ---------- Actuator controls (state confirmed by the next poll) ----------
-  window.setActuator = async function (device, action) {
-    pending[device] = action === 'on';
-    if (window.sentinel_latest_data) render(window.sentinel_latest_data);
-    try {
-      const res = await fetch(`${API_BASE}/api/actuators/${device}/${action}`, { method: 'POST' });
-      const data = await res.json();
-      if (!data.success) throw new Error(data.error || 'hub refused');
-    } catch (e) {
-      alert(`Couldn't switch the ${device === 'buzzer' ? 'siren' : 'strobe'}: ${e.message}`);
-    } finally {
-      pending[device] = null;
-      pollTelemetryOnce();
-    }
-  };
-  window.allActuatorsOff = async function () {
-    pending.buzzer = false; pending.strobe = false;
-    if (window.sentinel_latest_data) render(window.sentinel_latest_data);
-    try { await fetch(`${API_BASE}/api/actuators/all/off`, { method: 'POST' }); }
-    catch (e) { alert(`Couldn't switch the alarms off: ${e.message}`); }
-    finally { pending.buzzer = null; pending.strobe = null; pollTelemetryOnce(); }
-  };
 })();
 </script>
 {% endblock scripts %}

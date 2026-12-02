@@ -31,7 +31,7 @@
       </div>
 
       <!-- Switch to 3D Terrain Mode Button -->
-      <a href="/map3d" class="px-3 py-2 rounded-xl bg-[var(--accent)] hover:opacity-90 text-white text-xs font-semibold flex items-center gap-1.5 transition shadow-sm" title="Launch 3D Himalayan Digital Elevation Map">
+      <a href="/map3d" class="px-3 py-2 rounded-xl bg-[var(--accent-fill)] hover:opacity-90 text-white text-xs font-semibold flex items-center gap-1.5 transition shadow-sm" title="Launch 3D Himalayan Digital Elevation Map">
         <i class="fa-solid fa-mountain-sun text-xs"></i>
         <span>3D terrain</span>
       </a>
@@ -302,7 +302,7 @@
         <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer transition">
           <input type="radio" name="tileProviderChoice" value="carto" onchange="handleProviderChoiceChange('carto')" class="text-blue-600">
           <div>
-            <span class="font-bold text-slate-800 block">CARTO Positron</span>
+            <span class="font-bold text-slate-800 block">CARTO Dark Matter</span>
             <span class="text-[10px] text-amber-600 font-medium">Requires Key</span>
           </div>
         </label>
@@ -332,7 +332,7 @@
       <button onclick="closeApiKeyModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold transition">
         Close
       </button>
-      <button onclick="saveApiKeySettings()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold shadow-sm transition flex items-center gap-1.5">
+      <button onclick="saveApiKeySettings()" class="px-4 py-2 rounded-xl bg-[var(--accent-fill)] hover:opacity-90 text-white font-semibold shadow-sm transition flex items-center gap-1.5">
         <i class="fa-solid fa-floppy-disk text-xs"></i>
         <span>Save &amp; Apply</span>
       </button>
@@ -478,8 +478,8 @@
     } else if (type === 'carto') {
       // If user provided a key, attach ?api_key=
       const url = savedKey 
-        ? `https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?api_key=${savedKey}`
-        : 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
+        ? `https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?api_key=${savedKey}`
+        : 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
       return {
         url: url,
         options: {
@@ -487,7 +487,7 @@
           subdomains: 'abcd',
           maxZoom: 19
         },
-        label: savedKey ? 'CARTO Positron (Authenticated API Key)' : 'CARTO Positron'
+        label: savedKey ? 'CARTO Dark Matter (Authenticated API Key)' : 'CARTO Dark Matter'
       };
     } else {
       // Default: OpenStreetMap Standard (100% Free, Zero Watermark, Fast)
@@ -511,7 +511,9 @@
     }
 
     const cfg = getTileLayerConfig(type);
-    activeTileLayer = L.tileLayer(cfg.url, cfg.options).addTo(map);
+    // Dark UI: invert light street tiles; imagery, topo and CARTO dark stay as-is
+    const opts = Object.assign({}, cfg.options, (type === 'osm' || type === 'hot') ? { className: 'tiles-dark' } : {});
+    activeTileLayer = L.tileLayer(cfg.url, opts).addTo(map);
 
     // Update bottom label
     document.getElementById('activeMapStyleLabel').textContent = cfg.label;
@@ -804,6 +806,21 @@
         titleEl.className = 'text-xs font-bold text-rose-700 uppercase';
         titleEl.textContent = 'Danger: Threshold Breached';
         noteEl.innerHTML = `<strong class="text-rose-700">Critical Threat Alert:</strong> Emergency thresholds breached at ${meta.title}. Multi-hazard perimeter alarm active. Local evacuation and response team dispatch advised.`;
+      } else if (!node.connected) {
+        // No packets: don't claim "Safe" for a station we can't hear
+        const ago = node.last_seen_ago;
+        badge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 uppercase';
+        badge.textContent = 'No signal';
+        riskEl.className = 'text-xs font-semibold text-slate-400';
+        riskEl.textContent = 'UNKNOWN';
+        threshEl.textContent = meta.thresholdSafe;
+        threshEl.className = 'text-[11px] text-slate-400 font-mono';
+        valEl.textContent = ago == null ? '—' : `${val} ${meta.unit}`;
+        containerEl.className = 'p-3.5 rounded-xl bg-amber-50 border border-amber-200 transition';
+        dotEl.className = 'w-2 h-2 rounded-full bg-amber-500';
+        titleEl.className = 'text-xs font-bold text-amber-700 uppercase';
+        titleEl.textContent = 'Status: No signal';
+        noteEl.textContent = ago == null ? `No packets received from ${meta.title} yet.` : `Last packet ${Math.round(ago)} s ago. Reading shown is the last one received.`;
       } else {
         badge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase';
         badge.textContent = 'Safe';

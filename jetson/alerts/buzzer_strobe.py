@@ -52,7 +52,7 @@ class BuzzerControl:
             return
         self._is_on = True
         logger.warning("[Buzzer] CONTINUOUS ALARM ON")
-        _call_hub_actuator("buzzer", "on")
+        _call_hub_actuator("buzzer", "auto_on")  # automation: never overrides an operator hold
 
     async def off(self):
         """Turn off buzzer (automatic background deactivation)."""
@@ -89,7 +89,7 @@ class StrobeControl:
         if not self.enabled or self._is_on:
             return
         self._is_on = True
-        _call_hub_actuator("strobe", "on")
+        _call_hub_actuator("strobe", "auto_on")  # automation: never overrides an operator hold
         logger.warning("[Strobe] WARNING LIGHT ON")
 
     async def off(self):

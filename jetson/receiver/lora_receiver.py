@@ -57,7 +57,7 @@ class LoRaReceiver:
                 self.config.get("spi_bus", 0),
                 self.config.get("spi_device", 0)
             )
-            self.spi.max_speed_hz = 5000000
+            self.spi.max_speed_hz = 1000000  # 1 MHz: reliable over header jumper wires (5 MHz was marginal)
             self.spi.mode = 0
 
             # Initialize GPIO for reset and DIO0
@@ -83,14 +83,26 @@ class LoRaReceiver:
             except Exception as e:
                 logger.warning(f"GPIO DIO0 pin setup skipped/busy: {e}")
 
-            # Configure SX1278 registers
-            self._configure_sx1278()
-
-            logger.info("LoRa receiver initialized on SPI")
             self.running = True
+            await self._wait_for_chip()
+            self._configure_verified()
+            logger.info("LoRa receiver initialized on SPI")
 
             # Main receive loop
+            polls = 0
             while self.running:
+                # Every ~2 s confirm the radio still answers; a dead SPI link reads random bytes
+                # that look like endless "CRC errors", so stop reading until it is back.
+                polls += 1
+                if polls % 200 == 0:
+                    if not self._chip_ok():
+                        logger.error("SX1278 stopped answering on SPI; pausing receive until it is back")
+                        await self._wait_for_chip()
+                        self._configure_verified()
+                        logger.info("SX1278 answering again; receive re-armed")
+                    elif not self._config_ok():
+                        self._configure_verified()
+
                 # Watchdog: Ensure SX1278 remains armed in Continuous Receive mode (0x8D)
                 try:
                     op = self._read_register(0x01)
@@ -130,6 +142,24 @@ class LoRaReceiver:
         except ImportError:
             logger.warning("SPI/GPIO libraries not available — use SimulatedReceiver for testing")
             raise
+
+    def _chip_ok(self) -> bool:
+        """SX1278 RegVersion (0x42) always reads 0x12; anything else means no working SPI link."""
+        try:
+            return all(self._read_register(0x42) == 0x12 for _ in range(3))
+        except Exception:
+            return False
+
+    async def _wait_for_chip(self):
+        waited = 0
+        while self.running and not self._chip_ok():
+            if waited % 30 == 0:
+                v = [f"0x{self._read_register(0x42):02X}" for _ in range(3)]
+                logger.error(f"SX1278 not responding on SPI (version reads {', '.join(v)}, expected 0x12). "
+                             "Check module wiring: VCC->pin 1 (3.3V), GND->pin 6, SCK->23, MISO->21, "
+                             "MOSI->19, NSS->24, RST->22, DIO0->7")
+            await asyncio.sleep(1)
+            waited += 1
 
     def _configure_sx1278(self):
         """Configure SX1278 registers for LoRa reception (433MHz Low-Frequency mode)."""
@@ -181,7 +211,26 @@ class LoRaReceiver:
         # Set to continuous receive mode LF (0x8D: LoRa + LowFreq + RxContinuous)
         self._write_register(0x01, 0x8D)
 
+        # Registers that must match the nodes exactly; checked after every configure and every ~2 s
+        self._expected = {0x06: (frf >> 16) & 0xFF, 0x07: (frf >> 8) & 0xFF, 0x08: frf & 0xFF,
+                          0x1D: 0x72, 0x1E: (sf << 4) | 0x04, 0x39: sync}
         logger.info(f"SX1278 configured (433MHz LF mode 0x8D): freq={freq/1e6}MHz, SF={sf}, sync=0x{sync:02X}")
+
+    def _config_ok(self) -> bool:
+        bad = {f"0x{a:02X}": f"0x{self._read_register(a):02X}!=0x{v:02X}"
+               for a, v in getattr(self, "_expected", {}).items() if self._read_register(a) != v}
+        if bad:
+            logger.error(f"SX1278 settings don't match the nodes ({bad}); reconfiguring")
+        return not bad
+
+    def _configure_verified(self):
+        """A write during a loose contact or hot-plug can land corrupted: write, read back, retry."""
+        for _ in range(5):
+            self._configure_sx1278()
+            if self._config_ok():
+                return True
+            time.sleep(0.2)
+        return False
 
     def _write_register(self, addr: int, value: int):
         """Write a single SX1278 register via SPI."""

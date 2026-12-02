@@ -33,7 +33,6 @@
   <div class="card p-5" data-live>
     <div class="flex items-center justify-between mb-2">
       <h2 class="text-[15px] font-semibold">Alarms</h2>
-      <button onclick="hwAct('all','off')" class="btn btn-ghost">All off</button>
     </div>
     <div id="actRows"></div>
     <div class="flex items-center justify-between gap-3 pt-3" style="border-top:1px solid var(--line)">
@@ -139,11 +138,7 @@
         <td class="num"><a class="btn btn-ghost" href="/monitoring#${v.m.anchor}" aria-label="Open ${v.id}"><i class="fa-solid fa-chevron-right text-[11px]"></i></a></td></tr>`;
     }).join('');
 
-    document.getElementById('actRows').innerHTML = [['buzzer', 'Siren', 'Pin 12 · GPIO18', hub.buzzer_gpio18], ['strobe', 'Strobe', 'Pin 16 · GPIO23', hub.strobe_gpio23]].map(([dev, name, pin, on]) =>
-      `<div class="flex items-center justify-between gap-3 py-2.5" style="border-top:1px solid var(--line)">
-        <div><div class="flex items-center gap-2 text-[14px] font-medium">${name} ${on ? '<span class="chip chip-crit">On</span>' : '<span class="chip chip-quiet">Off</span>'}</div>
-          <div class="text-[12px] tnum" style="color:var(--muted)">${pin}</div></div>
-        <button class="btn btn-line" onclick="hwAct('${dev}','${on ? 'off' : 'on'}')">${on ? 'Turn off' : 'Turn on'}</button></div>`).join('');
+    document.getElementById('actRows').innerHTML = ui.alarms(hub);
     polarity = !!hub.strobe_active_low;
     document.getElementById('polarity').textContent = polarity ? 'Active-low · LOW = on' : 'Active-high · HIGH = on';
   }

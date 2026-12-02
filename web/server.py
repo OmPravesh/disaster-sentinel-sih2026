@@ -133,7 +133,7 @@ def load_gru_models():
                 num_layers=2,
                 forecast_steps=5
             )
-            model.load_state_dict(torch.load(f_weights, map_location=torch.device('cpu')))
+            model.load_state_dict(torch.load(f_weights, map_location=torch.device('cpu'), weights_only=True))
             model.eval()
             gru_models["FLD1"] = model
             print(f"[OK] Loaded FLOOD PyTorch GRU Forecaster on Jetson Orin Nano Hub!")
@@ -153,7 +153,7 @@ def load_gru_models():
                 num_layers=2,
                 forecast_steps=5
             )
-            model.load_state_dict(torch.load(l_weights, map_location=torch.device('cpu')))
+            model.load_state_dict(torch.load(l_weights, map_location=torch.device('cpu'), weights_only=True))
             model.eval()
             gru_models["SLD2"] = model
             print(f"[OK] Loaded LANDSLIDE PyTorch GRU Forecaster on Jetson Orin Nano Hub!")
@@ -173,7 +173,7 @@ def load_gru_models():
                 num_layers=2,
                 forecast_steps=5
             )
-            model.load_state_dict(torch.load(fi_weights, map_location=torch.device('cpu')))
+            model.load_state_dict(torch.load(fi_weights, map_location=torch.device('cpu'), weights_only=True))
             model.eval()
             gru_models["FIR3"] = model
             print(f"[OK] Loaded WILDFIRE PyTorch GRU Forecaster on Jetson Orin Nano Hub!")
@@ -193,7 +193,7 @@ def load_gru_models():
                 num_layers=2,
                 forecast_steps=5
             )
-            model.load_state_dict(torch.load(p_weights, map_location=torch.device('cpu')))
+            model.load_state_dict(torch.load(p_weights, map_location=torch.device('cpu'), weights_only=True))
             model.eval()
             gru_models["POL4"] = model
             print(f"[OK] Loaded POLLUTION PyTorch GRU Forecaster on Jetson Orin Nano Hub!")
@@ -447,50 +447,64 @@ incident_log = [
     }
 ]
 
-# Initialize with a few seed points so charts render immediately
-for _ in range(5):
-    record_history()
+# No seed points: the history chart shows an empty state until real packets arrive.
 
-manual_override = {"buzzer": False, "strobe": False}
+# Alarm mode per device, the single source of truth for every caller (dashboard, LoRa engine, drills):
+#   "auto" - follows station limits;  "on" / "off" - operator's choice, automation can't change it
+#   until the operator re-arms auto. Lives in hub_state so the dashboard shows exactly what the pins do.
+alarm_mode = {"buzzer": "auto", "strobe": "auto"}
+hub_state["alarm_mode"] = alarm_mode
 
 def set_actuator_state(device: str, active: bool, is_manual: bool = False):
     """Sets actuator state in hub_state and physically writes to Jetson GPIO."""
     global HAS_JETSON_GPIO, GPIO, strobe_active_low
     active = bool(active)
-    
+
     if is_manual:
-        manual_override[device] = active
-    else:
-        # If an operator manually turned ON the device from the dashboard,
-        # background automated deactivations MUST NOT shut it off!
-        if manual_override.get(device, False) and not active:
-            return
+        alarm_mode[device] = "on" if active else "off"
+    elif alarm_mode.get(device) != "auto":
+        return  # operator holds this device on or off; automation never overrides it
 
     if device == "buzzer":
         hub_state["buzzer_gpio18"] = active
-        if HAS_JETSON_GPIO and GPIO:
-            val = GPIO.HIGH if active else GPIO.LOW
-            for p in [12, 32]:
-                try:
-                    GPIO.output(p, val)
-                except Exception as e:
-                    print(f"❌ [GPIO] Buzzer Pin {p} write error: {e}", flush=True)
+        _drive_pins(device, [12, 32], 1 if active else 0)
         print(f"🔊 [ACTUATOR] Buzzer set to {'HIGH (3.3V ON)' if active else 'LOW (0V OFF)'} (Pins 12 & 32) [manual={is_manual}]", flush=True)
     elif device == "strobe":
         hub_state["strobe_gpio23"] = active
         hub_state["strobe_active_low"] = strobe_active_low
-        if HAS_JETSON_GPIO and GPIO:
-            # If active-low relay: LOW turns ON, HIGH turns OFF
-            if strobe_active_low:
-                val = GPIO.LOW if active else GPIO.HIGH
-            else:
-                val = GPIO.HIGH if active else GPIO.LOW
-            for p in [16, 36]:
-                try:
-                    GPIO.output(p, val)
-                except Exception as e:
-                    print(f"❌ [GPIO] Strobe Pin {p} write error: {e}", flush=True)
+        # If active-low relay: LOW turns ON, HIGH turns OFF
+        _drive_pins(device, [16, 36], (0 if active else 1) if strobe_active_low else (1 if active else 0))
         print(f"💡 [ACTUATOR] Strobe set to {'HIGH (3.3V ON)' if active else 'LOW (0V OFF)'} (Pins 16 & 36) [active_low={strobe_active_low}, manual={is_manual}]", flush=True)
+
+# One lock for node/hub state: a packet is processed as a whole (AI status -> limit check -> both alarm pins)
+# before any poll can read it, so the dashboard never shows a half-updated status or siren-without-strobe.
+import threading as _threading
+import functools as _functools
+_state_lock = _threading.RLock()
+
+def locked(fn):
+    @_functools.wraps(fn)
+    def wrapper(*a, **kw):
+        with _state_lock:
+            return fn(*a, **kw)
+    return wrapper
+
+# Pad level read back after each write: proves whether the header pin really moved (shown on Hub & LoRa)
+hub_state["pin_level"] = {}
+
+def _drive_pins(device, pins, level):
+    if not (HAS_JETSON_GPIO and GPIO):
+        return
+    for p in pins:
+        try:
+            GPIO.output(p, GPIO.HIGH if level else GPIO.LOW)
+            got = GPIO.input(p)
+            hub_state["pin_level"][str(p)] = got
+            if got != level:
+                print(f"❌ [GPIO] {device} pin {p}: wrote {level}, pad reads {got} (pad not driving: pinmux/tristate?)", flush=True)
+        except Exception as e:
+            hub_state["pin_level"][str(p)] = None
+            print(f"❌ [GPIO] {device} pin {p} write error: {e}", flush=True)
 
 def update_hub_alert_status():
     """Syncs buzzer and strobe states with active hazardous alerts."""
@@ -503,14 +517,9 @@ def update_hub_alert_status():
     hub_state["active_alerts_count"] = len(hazardous) + len(warnings)
     hub_state["last_sync"] = datetime.now().strftime("%H:%M:%S")
     
-    if len(hazardous) > 0:
-        set_actuator_state("buzzer", True)
-        set_actuator_state("strobe", True)
-    else:
-        if not manual_override.get("buzzer", False):
-            set_actuator_state("buzzer", False)
-        if not manual_override.get("strobe", False):
-            set_actuator_state("strobe", False)
+    # Auto devices follow the stations; held devices are skipped inside set_actuator_state
+    set_actuator_state("buzzer", len(hazardous) > 0)
+    set_actuator_state("strobe", len(hazardous) > 0)
 
 # -------------------------------------------------------------
 # 3. REST API ENDPOINTS
@@ -625,7 +634,7 @@ def run_gru_forecast(node_id):
         "threat_level": threat_level,
         "lead_time_minutes": lead_time_min,
         "lead_time_label": lead_time_label,
-        "ai_engine": "DisasterGRUForecaster (PyTorch 2.14 on NVIDIA Jetson Orin Nano)"
+        "ai_engine": f"DisasterGRUForecaster (PyTorch {torch.__version__} on {'Jetson Orin Nano' if HAS_JETSON_GPIO else 'CPU'})"
     }
     _forecast_cache[node_id] = (cache_key, result)
     return result
@@ -700,6 +709,7 @@ def legacy_page():
 # -------------------------------------------------------------
 
 @app.route("/api/telemetry", methods=["POST"])
+@locked
 def ingest_telemetry():
     """
     Ingests live decoded LoRa telemetry packets from field nodes, gateway, or serial bridge.
@@ -788,7 +798,7 @@ def ingest_telemetry():
                 pred = models[hazard_key].predict(df)[0]
                 node["status"] = "Hazardous" if pred == 1 else "Safe"
             elif hazard_key == "landslide":
-                prob = models[hazard_key].predict_proba(df)[0][1]
+                prob = models[hazard_key].predict_proba(df)[0][list(models[hazard_key].classes_).index('Hazardous')]  # classes are ['Hazardous','Safe']: never index blindly
                 node["risk_prob"] = round(prob * 100, 1)
                 node["status"] = "Hazardous" if prob >= 0.70 else ("Warning" if prob >= 0.35 else "Safe")
             else:
@@ -831,6 +841,7 @@ def get_nodes():
     return jsonify({"success": True, "hub": hub_state, "nodes": node_states})
 
 @app.route("/api/state", methods=["GET"])
+@locked
 def get_state():
     """Everything a page polls, in one request (nodes, hub, forecasts, recent incidents)."""
     refresh_links()
@@ -887,7 +898,8 @@ def get_actuators_status():
                 "physical_pin": 12,
                 "bcm_gpio": 18,
                 "state": hub_state.get("buzzer_gpio18", False),
-                "manual_override": manual_override.get("buzzer", False),
+                "mode": alarm_mode["buzzer"],
+                "manual_override": alarm_mode["buzzer"] != "auto",
                 "gpio_hardware_active": HAS_JETSON_GPIO
             },
             "strobe": {
@@ -895,7 +907,8 @@ def get_actuators_status():
                 "physical_pin": 16,
                 "bcm_gpio": 23,
                 "state": hub_state.get("strobe_gpio23", False),
-                "manual_override": manual_override.get("strobe", False),
+                "mode": alarm_mode["strobe"],
+                "manual_override": alarm_mode["strobe"] != "auto",
                 "active_low": strobe_active_low,
                 "gpio_hardware_active": HAS_JETSON_GPIO
             }
@@ -903,6 +916,7 @@ def get_actuators_status():
     })
 
 @app.route("/api/actuators/<device>/toggle", methods=["POST"])
+@locked
 def toggle_actuator(device):
     """Allows manual override of Jetson GPIO18 Buzzer or GPIO23 Strobe."""
     if device == "buzzer":
@@ -917,6 +931,7 @@ def toggle_actuator(device):
         return jsonify({"success": False, "error": "Unknown device"}), 400
 
 @app.route("/api/actuators/<device>/<action>", methods=["POST"])
+@locked
 def control_actuator(device, action):
     """Explicit on / off / pulse control for actuators: /api/actuators/buzzer/on or off or pulse."""
     if device not in ["buzzer", "strobe"]:
@@ -929,28 +944,52 @@ def control_actuator(device, action):
     elif action in ["off", "0", "false", "stop", "deactivate"]:
         set_actuator_state(device, False, is_manual=True)
         return jsonify({"success": True, "device": device, "action": action, "state": False})
-    elif action in ["auto_off"]:
-        set_actuator_state(device, False, is_manual=False)
-        return jsonify({"success": True, "device": device, "action": action, "state": False})
+    elif action in ["auto_on", "auto_off"]:
+        # Automation (LoRa engine): obeys the operator's hold, so a silenced alarm stays silent
+        set_actuator_state(device, action == "auto_on", is_manual=False)
+        return jsonify({"success": True, "device": device, "action": action, "state": hub_state[DEVICE_KEY[device]], "mode": alarm_mode[device]})
+    elif action == "auto":
+        # Re-arm: hand the device back to the station limits and apply them now
+        alarm_mode[device] = "auto"
+        update_hub_alert_status()
+        return jsonify({"success": True, "device": device, "action": action, "state": hub_state[DEVICE_KEY[device]], "mode": "auto"})
     elif action == "pulse":
+        if alarm_mode[device] != "auto":
+            return jsonify({"success": True, "device": device, "action": "pulse", "skipped": "held by operator"})
         import threading
         def _pulse():
-            set_actuator_state(device, True, is_manual=True)
+            with _state_lock:
+                set_actuator_state(device, True)
             time.sleep(2.5)
-            set_actuator_state(device, False, is_manual=True)
+            with _state_lock:
+                set_actuator_state(device, False)
+                update_hub_alert_status()  # back to whatever the stations call for
         threading.Thread(target=_pulse, daemon=True).start()
         return jsonify({"success": True, "device": device, "action": "pulse", "duration_sec": 2.5})
     else:
         return jsonify({"success": False, "error": f"Unknown action: {action}"}), 400
 
-@app.route("/api/actuators/all/off", methods=["POST"])
-def all_actuators_off():
-    """Turns off both buzzer and strobe immediately and clears manual override."""
-    set_actuator_state("buzzer", False, is_manual=True)
-    set_actuator_state("strobe", False, is_manual=True)
-    return jsonify({"success": True, "buzzer": False, "strobe": False})
+DEVICE_KEY = {"buzzer": "buzzer_gpio18", "strobe": "strobe_gpio23"}
+
+@app.route("/api/actuators/all/<action>", methods=["POST"])
+@locked
+def all_actuators(action):
+    """Master control for siren + strobe together: on, off (silenced until re-armed) or auto."""
+    action = action.lower()
+    if action not in ("on", "off", "auto"):
+        return jsonify({"success": False, "error": f"Unknown action: {action}"}), 400
+    for dev in ("buzzer", "strobe"):
+        if action == "auto":
+            alarm_mode[dev] = "auto"
+        else:
+            set_actuator_state(dev, action == "on", is_manual=True)
+    if action == "auto":
+        update_hub_alert_status()
+    return jsonify({"success": True, "mode": dict(alarm_mode),
+                    "buzzer": hub_state["buzzer_gpio18"], "strobe": hub_state["strobe_gpio23"]})
 
 @app.route("/api/actuators/strobe/mode", methods=["POST", "GET"])
+@locked
 def toggle_strobe_polarity():
     """Toggles or sets relay polarity: active-high (standard) or active-low."""
     global strobe_active_low
@@ -965,7 +1004,7 @@ def toggle_strobe_polarity():
             strobe_active_low = not strobe_active_low
         hub_state["strobe_active_low"] = strobe_active_low
         # Re-apply current state with the new polarity
-        set_actuator_state("strobe", hub_state.get("strobe_gpio23", False))
+        set_actuator_state("strobe", hub_state.get("strobe_gpio23", False), is_manual=alarm_mode["strobe"] != "auto")  # same state, new pin level
     return jsonify({
         "success": True, 
         "active_low": strobe_active_low, 
@@ -973,6 +1012,7 @@ def toggle_strobe_polarity():
     })
 
 @app.route("/api/simulate/<scenario>", methods=["POST"])
+@locked
 def simulate_scenario(scenario):
     """
     SIH Presentation Endpoint:
