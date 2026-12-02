@@ -3,7 +3,7 @@
   "configurations": [
     {
       "name": "sentinel-web",
-      "runtimeExecutable": "python",
+      "runtimeExecutable": ".venv/bin/python",
       "runtimeArgs": ["web/server.py", "--port", "5077"],
       "port": 5077
     }
