@@ -2,6 +2,8 @@
 
 All rendered videos (1080p60) and subtitles are on the [**Tutorial videos release**](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/tag/tutorial-videos-v1). Rendered files are kept out of git (`out/` is ignored).
 
+To make more videos in the same style, start with [`VIDEO_PLAYBOOK.md`](VIDEO_PLAYBOOK.md): tools, setup, style, narration rules, scene patterns, render/QA steps, publishing and known pitfalls.
+
 A 3Blue1Brown-style series that follows one reading from the river to the AI, built with
 [ManimGX](https://github.com/academa-labs/manimgx) (Manim CE API, Rust/wgpu renderer) and narrated
 with the open-source [Kokoro](https://github.com/hexgrad/kokoro) TTS (`am_michael`, Apache-2.0).
