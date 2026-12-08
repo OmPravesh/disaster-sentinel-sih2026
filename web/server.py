@@ -240,7 +240,11 @@ def model_row(hazard_key, sensors):
         src["River_Water_Level_m"] = flood_level(src["Water_Distance_m"])
     return pd.DataFrame([{c: src.get(c, 0.0) for c in models[hazard_key].feature_names_in_}])
 
-# Rolling sequence buffer for all 4 GRU temporal inputs (maintains last 10 observations)
+# Rolling sequence buffer for all 4 GRU temporal inputs.
+# Each row is ONE 10-MINUTE STEP (the mean of every packet in that window), because the GRUs in
+# ai/train_gru.py were trained on 10-minute steps. Packets arrive every few seconds, so feeding
+# them in raw would squeeze ~50 s of data into what the model reads as ~100 min.
+GRU_STEP_SEC = 600
 node_sequence_buffers = {
     "FLD1": [],
     "SLD2": [],
@@ -267,6 +271,27 @@ def seed_sequence_buffers():
     ]
 
 seed_sequence_buffers()
+
+# Open 10-minute window per node: {"start": epoch_s, "sums": {key: [total, count]}}
+_gru_bins = {}
+
+def add_to_gru_step(node_id, sensors, now):
+    """Average packets into 10-minute steps; close the window into the GRU buffer once it has elapsed."""
+    b = _gru_bins.get(node_id)
+    if b and now - b["start"] >= GRU_STEP_SEC:
+        row = {k: round(s / c, 3) for k, (s, c) in b["sums"].items()}
+        steps = int((now - b["start"]) // GRU_STEP_SEC)
+        # A node that was silent for several windows: carry its last mean forward (at most one full sequence).
+        node_sequence_buffers[node_id].extend(dict(row) for _ in range(min(steps, 10)))
+        del node_sequence_buffers[node_id][:-20]
+        b = None
+    if b is None:
+        b = _gru_bins[node_id] = {"start": now, "sums": {}}
+    for k, v in sensors.items():
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            s = b["sums"].setdefault(k, [0.0, 0])
+            s[0] += v
+            s[1] += 1
 
 # -------------------------------------------------------------
 # 2. SYSTEM & NODE STATE MANAGEMENT
@@ -551,7 +576,8 @@ def run_gru_forecast(node_id):
         buf = node_sequence_buffers.get(node_id, [])
         
     # The newest row always carries the live reading, so the chart's "now" equals the station's reading.
-    recent_seq = buf[-10:-1] + [{**buf[-1], **node_states[node_id]["sensors"]}]
+    # 9 closed 10-minute steps + the open window ("now", carrying the live reading).
+    recent_seq = buf[-9:] + [{**buf[-1], **node_states[node_id]["sensors"]}]
     cache_key = json.dumps(recent_seq, sort_keys=True, default=str)
     cached = _forecast_cache.get(node_id)
     if cached and cached[0] == cache_key:
@@ -781,12 +807,9 @@ def ingest_telemetry():
             node["sensors"]["pm25"] = round(raw_pm, 1)
             node["sensors"]["pm10"] = round(raw_pm * 2.2, 1)
 
-    # Append to rolling GRU sequence buffer
+    # Average into the current 10-minute GRU step
     if node_id in node_sequence_buffers:
-        obs = {k: v for k, v in node["sensors"].items()}
-        node_sequence_buffers[node_id].append(obs)
-        if len(node_sequence_buffers[node_id]) > 20:
-            node_sequence_buffers[node_id].pop(0)
+        add_to_gru_step(node_id, node["sensors"], node["last_seen"])
 
     # Run AI inference:
     # 1. Random Forest Tripwire
@@ -1019,6 +1042,7 @@ def simulate_scenario(scenario):
     Triggers simulated disaster events on hardware nodes and executes live ML inference!
     """
     scenario = scenario.lower()
+    _gru_bins.clear()  # scenario rewrites the step buffers; drop half-filled windows
     
     if scenario == "flash_flood":
         node = node_states["FLD1"]
