@@ -86,7 +86,7 @@
     document.getElementById('activeCount').textContent = `${vms.length} of 4 stations`;
     document.getElementById('activeRows').innerHTML = vms.length ? vms.map(activeRow).join('')
       : `<div class="px-5 py-6 text-[13px]" style="border-top:1px solid var(--line);color:var(--muted)">
-           <i class="fa-solid fa-circle-check mr-1.5" style="color:var(--live)"></i>All stations live, none past a limit or forecast to cross one in 50 min.</div>`;
+           <i class="fa-solid fa-circle-check mr-1.5" style="color:var(--live)"></i>All stations live, none past a limit or forecast to cross one.</div>`;
 
     seg('statusTabs', ST, status, k => status = k);
     seg('hazardTabs', HAZ, hazard, k => hazard = k);

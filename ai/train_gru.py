@@ -2,7 +2,6 @@ import os
 import sys
 import json
 import numpy as np
-import pandas as pd
 import torch
 import torch.nn as nn
 from torch.utils.data import TensorDataset, DataLoader
@@ -34,190 +33,8 @@ except ImportError:
 torch.manual_seed(42)
 np.random.seed(42)
 
-# ==============================================================================
-# 1. FLOOD TEMPORAL SEQUENCE GENERATOR & TRAINER (FLD1 Node)
-# ==============================================================================
-
-def generate_flood_temporal_dataset(n_episodes=900, seq_len=10, forecast_steps=5):
-    """
-    Generates realistic temporal hydrographs based on real catchment sensor distributions:
-    - 55% Safe diurnal river flow (levels 1.8m - 3.5m, light rain)
-    - 35% Storm surges & flash floods (water levels rising rapidly from 2.5m to 14m+, heavy rainfall)
-    - 10% Post-surge recession (water levels subsiding)
-    """
-    all_X, all_y_reg, all_y_risk = [], [], []
-
-    for _ in range(n_episodes):
-        ep_len = 30
-        mode = np.random.choice(['safe', 'surge', 'recession'], p=[0.55, 0.35, 0.10])
-        
-        w = np.zeros(ep_len, dtype=np.float32)
-        rain = np.zeros(ep_len, dtype=np.float32)
-        rain_int = np.zeros(ep_len, dtype=np.float32)
-        press = np.zeros(ep_len, dtype=np.float32)
-        temp = np.zeros(ep_len, dtype=np.float32)
-        hum = np.zeros(ep_len, dtype=np.float32)
-
-        if mode == 'safe':
-            base_w = np.random.uniform(1.8, 3.2)
-            w = base_w + np.random.normal(0, 0.06, ep_len)
-            rain = np.random.uniform(2, 28, ep_len)
-            rain_int = np.random.uniform(0.3, 3.2, ep_len)
-            press = np.random.uniform(1004, 1016, ep_len)
-            temp = np.random.uniform(25, 34, ep_len)
-            hum = np.random.uniform(55, 78, ep_len)
-
-        elif mode == 'surge':
-            surge_start = np.random.randint(4, 9)
-            base_w = np.random.uniform(2.0, 3.6)
-            w[:surge_start] = base_w + np.random.normal(0, 0.05, surge_start)
-            rain[:surge_start] = np.random.uniform(5, 30, surge_start)
-            rain_int[:surge_start] = np.random.uniform(0.5, 3.5, surge_start)
-            press[:surge_start] = np.random.uniform(1005, 1014, surge_start)
-            temp[:surge_start] = np.random.uniform(27, 32, surge_start)
-            hum[:surge_start] = np.random.uniform(65, 80, surge_start)
-
-            # Heavy monsoonal storm arrives
-            peak_w = np.random.uniform(9.0, 16.5)
-            rise_rate = (peak_w - base_w) / (ep_len - surge_start)
-            for t in range(surge_start, ep_len):
-                w[t] = w[t-1] + rise_rate * np.random.uniform(0.85, 1.25)
-                rain[t] = np.random.uniform(140, 340)
-                rain_int[t] = np.random.uniform(25, 75)
-                press[t] = np.random.uniform(975, 994)
-                temp[t] = np.random.uniform(16, 22)
-                hum[t] = np.random.uniform(90, 99)
-
-        else: # recession
-            start_w = np.random.uniform(9.5, 14.0)
-            w[0] = start_w
-            for t in range(1, ep_len):
-                w[t] = max(2.5, w[t-1] - np.random.uniform(0.35, 0.75))
-            rain = np.random.uniform(5, 35, ep_len)
-            rain_int = np.random.uniform(0.5, 4.0, ep_len)
-            press = np.random.uniform(998, 1010, ep_len)
-            temp = np.random.uniform(22, 28, ep_len)
-            hum = np.random.uniform(70, 85, ep_len)
-
-        # Clip values to physically plausible boundaries
-        w = np.clip(w, 0.5, 18.5)
-        rain = np.clip(rain, 0.0, 400.0)
-        rain_int = np.clip(rain_int, 0.0, 120.0)
-        press = np.clip(press, 970.0, 1035.0)
-        temp = np.clip(temp, 10.0, 42.0)
-        hum = np.clip(hum, 30.0, 100.0)
-
-        data = np.column_stack([w, rain, rain_int, press, temp, hum])
-
-        for i in range(ep_len - seq_len - forecast_steps + 1):
-            X_seq = data[i : i + seq_len]
-            y_f = data[i + seq_len : i + seq_len + forecast_steps, 0] # future River_Water_Level_m
-            risk = 1.0 if np.any(y_f >= 8.0) else 0.0
-            
-            all_X.append(X_seq)
-            all_y_reg.append(y_f)
-            all_y_risk.append([risk])
-
-    return np.array(all_X, dtype=np.float32), np.array(all_y_reg, dtype=np.float32), np.array(all_y_risk, dtype=np.float32)
-
-def train_flood_gru():
-    print("\n=======================================================")
-    print("  [FLD1 Node] Training GRU Multi-Step Forecaster (Flood)")
-    print("  Predicting River Water Level (t + 10m to t + 50m)")
-    print("=======================================================")
-
-    features = [
-        'River_Water_Level_m', 
-        'Rainfall_mm', 
-        'Rainfall_Intensity_mm_hr', 
-        'Atmospheric_Pressure_hPa', 
-        'Temperature_C', 
-        'Relative_Humidity_pct'
-    ]
-
-    min_vals = {
-        'River_Water_Level_m': 0.5,
-        'Rainfall_mm': 0.0,
-        'Rainfall_Intensity_mm_hr': 0.0,
-        'Atmospheric_Pressure_hPa': 970.0,
-        'Temperature_C': 10.0,
-        'Relative_Humidity_pct': 30.0
-    }
-    max_vals = {
-        'River_Water_Level_m': 18.5,
-        'Rainfall_mm': 400.0,
-        'Rainfall_Intensity_mm_hr': 120.0,
-        'Atmospheric_Pressure_hPa': 1035.0,
-        'Temperature_C': 42.0,
-        'Relative_Humidity_pct': 100.0
-    }
-
-    scaler_info = {
-        "features": features,
-        "target": "River_Water_Level_m",
-        "target_idx": 0,
-        "min": min_vals,
-        "max": max_vals,
-        "target_min": min_vals["River_Water_Level_m"],
-        "target_max": max_vals["River_Water_Level_m"]
-    }
-    with open(os.path.join(MODELS_DIR, "flood_gru_scaler.json"), "w") as f:
-        json.dump(scaler_info, f, indent=2)
-
-    X, y_reg, y_risk = generate_flood_temporal_dataset(n_episodes=900)
-    print(f"Generated {len(X)} temporal sequences from catchment hydrographs.")
-
-    min_arr = np.array([min_vals[f] for f in features], dtype=np.float32)
-    max_arr = np.array([max_vals[f] for f in features], dtype=np.float32)
-    range_arr = np.where((max_arr - min_arr) == 0, 1.0, max_arr - min_arr)
-    X_norm = (X - min_arr) / range_arr
-
-    X_tensor = torch.tensor(X_norm, dtype=torch.float32)
-    y_reg_norm = (y_reg - min_vals["River_Water_Level_m"]) / (max_vals["River_Water_Level_m"] - min_vals["River_Water_Level_m"])
-    y_reg_tensor = torch.tensor(y_reg_norm, dtype=torch.float32)
-    y_risk_tensor = torch.tensor(y_risk, dtype=torch.float32)
-
-    split = int(len(X_tensor) * 0.8)
-    train_ds = TensorDataset(X_tensor[:split], y_reg_tensor[:split], y_risk_tensor[:split])
-    test_ds = TensorDataset(X_tensor[split:], y_reg_tensor[split:], y_risk_tensor[split:])
-    train_loader = DataLoader(train_ds, batch_size=32, shuffle=True)
-    test_loader = DataLoader(test_ds, batch_size=32, shuffle=False)
-
-    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-    model = DisasterGRUForecaster(input_dim=len(features), hidden_dim=64, num_layers=2, forecast_steps=5).to(device)
-    crit_reg = nn.MSELoss()
-    crit_risk = nn.BCELoss()
-    opt = torch.optim.Adam(model.parameters(), lr=0.003, weight_decay=1e-4)
-
-    epochs = 10
-    for ep in range(epochs):
-        model.train()
-        for bx, byr, byk in train_loader:
-            bx, byr, byk = bx.to(device), byr.to(device), byk.to(device)
-            opt.zero_grad()
-            pr, pk = model(bx)
-            loss = crit_reg(pr, byr) + 2.0 * crit_risk(pk, byk)
-            loss.backward()
-            opt.step()
-        if (ep + 1) % 5 == 0 or ep == 0:
-            print(f"Epoch [{ep+1:02d}/{epochs:02d}] Loss: {loss.item():.4f}")
-
-    # Evaluation
-    model.eval()
-    all_maes = []
-    with torch.no_grad():
-        for bx, byr, _ in test_loader:
-            bx = bx.to(device)
-            pr, _ = model(bx)
-            pred_m = pr.cpu().numpy() * (max_vals["River_Water_Level_m"] - min_vals["River_Water_Level_m"]) + min_vals["River_Water_Level_m"]
-            true_m = byr.numpy() * (max_vals["River_Water_Level_m"] - min_vals["River_Water_Level_m"]) + min_vals["River_Water_Level_m"]
-            all_maes.append(np.mean(np.abs(pred_m - true_m)))
-
-    print(f"\n[FLD1 GRU Performance] Mean Absolute Error (MAE): {np.mean(all_maes):.2f} meters across 50-min horizon!")
-    save_path = os.path.join(MODELS_DIR, "flood_gru.pth")
-    torch.save(model.state_dict(), save_path)
-    print(f"[SAVED] Trained Flood GRU saved to: {save_path}")
-
+# The flood GRU (FLD1) is trained on real CWC river gauges by ai/train_flood_real.py; this file keeps the
+# synthetic trainers of the other three nodes.
 
 # ==============================================================================
 # 2. LANDSLIDE TEMPORAL SEQUENCE GENERATOR & TRAINER (SLD2 Node)
@@ -727,7 +544,6 @@ def train_pollution_gru(epochs=10):
 
 
 if __name__ == "__main__":
-    train_flood_gru()
     train_landslide_gru()
     train_fire_gru()
     train_pollution_gru()

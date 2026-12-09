@@ -880,13 +880,16 @@
         return { id, m, node, fc, warn, crit, value, steps, end, worst, state, breach,
                  live: !!(node && node.connected), everSeen: !!(node && node.last_seen_ago != null),
                  lastAgo: node ? node.last_seen_ago : null, rssi: node ? node.lora_rssi : null,
-                 battery: node ? node.battery : null, risk: fc && fc.success ? fc.risk_probability_pct : null };
+                 battery: node ? node.battery : null, horizon: fc && fc.success ? fc.forecast_horizon_min : null,
+                 // risk text, label and tip come from the server: a % chance for some models, a 0-100 danger for others
+                 risk: fc && fc.success ? fc.risk_text : null, riskLabel: (fc && fc.success && fc.risk_label) || 'Risk',
+                 riskTip: (fc && fc.success && fc.risk_tip) || '' };
       }
       const all = d => Object.keys(SENTINEL_STATIONS).map(id => vm(id, d.nodes[id], d.forecasts[id]));
 
       // Limit meter: danger is always to the RIGHT (flood's axis runs from far water to 0 m), coloured zones
       // Safe / Warning / Critical with the limit values at their edges, one dot = the reading now.
-      // The +50 min forecast is NOT drawn here (a second dot overlapped the first); it has its own column/stat.
+      // The forecast is NOT drawn here (a second dot overlapped the first); it has its own column/stat.
       function bullet(v, big) {
         const m = v.m, ok = x => x != null && !isNaN(x);
         // Fixed scale so limit labels never move; a reading beyond it sits pinned at the end (exact value in the tooltip).
@@ -895,7 +898,7 @@
         const pw = pos(v.warn), pc = pos(v.crit), now = ok(v.value) ? pos(v.value) : null;
         const dot = v.state === 'crit' ? 'var(--crit)' : v.state === 'warn' ? 'var(--warn)' : v.everSeen ? 'var(--ink)' : 'var(--muted)';
         const u = m.unit, lim = x => `${fmtNum(x, x % 1 ? 1 : 0)}`;
-        const tip = `${m.metric} ${fmtNum(v.value, m.dp)} ${u} now` + (ok(v.worst) ? ` · ${fmtNum(v.worst, m.dp)} ${u} at worst in 50 min` : '') +
+        const tip = `${m.metric} ${fmtNum(v.value, m.dp)} ${u} now` + (ok(v.worst) ? ` · ${fmtNum(v.worst, m.dp)} ${u} at worst in ${v.horizon} min` : '') +
                     ` · warning ${m.lower ? 'below' : 'above'} ${lim(v.warn)} ${u} · critical ${m.lower ? 'below' : 'above'} ${lim(v.crit)} ${u}`;
         const clamp = p => Math.max(4, Math.min(96, p));
         return `<div class="meter${big ? ' meter-lg' : ''}" data-tip="${esc(tip)}" role="img" aria-label="${esc(tip)}">
@@ -922,7 +925,7 @@
       // Observed + forecast + limits chart; returns the Chart instance (pass it back in to update).
       function forecastChart(canvas, v, chart) {
         const hist = v.fc && v.fc.success ? v.fc.history_values : [];
-        const labels = [...hist.map((_, i) => i === hist.length - 1 ? 'Now' : ''), ...v.steps.map((_, i) => `+${(i + 1) * 10}`)];
+        const labels = [...hist.map((_, i) => i === hist.length - 1 ? 'Now' : ''), ...v.steps.map((_, i) => `+${v.fc.future_steps[i].time_min}`)];
         const n = labels.length, rgb = cssVar('--accent-rgb'), accent = cssVar('--accent');
         const top = Math.max(v.m.lower ? (v.m.max || v.warn * 1.5) : v.crit * 1.1, ...hist, ...v.steps) * 1.05;
         const line = (label, data, color, extra) => ({ label, data, borderColor: color, borderWidth: 1.2, pointRadius: 0, pointHoverRadius: 0, fill: false, ...extra });

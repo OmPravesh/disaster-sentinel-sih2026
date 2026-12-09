@@ -355,6 +355,29 @@ The system includes a lightweight GRU (Gated Recurrent Unit) time-series model r
 - **Output**: Disaster probability forecasts for **T+15**, **T+30**, and **T+60 minutes**.
 - **Auto-Training**: If model weights are missing at startup, the system automatically generates synthetic data and trains the model (~30 seconds) before serving alerts.
 
+### Models trained on real Uttarakhand data
+
+The web hub's flood forecast and its landslide and fire danger come from real records, tested on later years the models never saw. Each one is saved only if it beats a simple rule:
+
+| Station | Model | Trained on | Tested on | Result |
+|---|---|---|---|---|
+| FLD1 flood | GRU, 15-min steps to +75 min, plus the chance of a 0.5 m rise | CWC river gauges at Karnaprayag, Lambagarh, Rudraprayag and Marchula (India-WRIS) + ERA5 hourly rain, 2023–2025 | 2026 monsoon | Rapid-rise warning AUC 0.857 (trend rule 0.627); level error on moving water 0.303 m at +75 min (no-change 0.308 m) |
+| SLD2 landslide | Logistic regression on 30 days of rain + soil moisture | 89 rain-triggered landslides (NASA Global Landslide Catalog), 2007–2013 | 2014–2016, 36 landslides | ROC-AUC 0.706 (3-day rain rule 0.637) |
+| FIR3 fire | Boosted trees on daily heat, dryness, wind and rain | NASA FIRMS VIIRS fires in 14 forest cells, 2012–2021 | 2022–2025 | ROC-AUC 0.809 (fire calendar 0.712) |
+
+Live, the hub fetches the same weather from Open-Meteo (ECMWF) every 30 minutes; landslide and fire show as a 0–100 danger for the day. The raw data stays on the training machine (`data/`, git-ignored, ~25 MB); only the model files go to the Jetson. To rebuild everything:
+
+```bash
+python ai/downloaders/download_cwc_levels.py
+python ai/downloaders/download_landslide_events.py
+python ai/downloaders/download_fire_events.py
+python ai/train_flood_real.py
+python ai/train_landslide_real.py
+python ai/train_fire_real.py
+```
+
+Data: India-WRIS (Central Water Commission), NASA Global Landslide Catalog, NASA FIRMS, weather data by [Open-Meteo.com](https://open-meteo.com) (ERA5 and ECMWF, CC BY 4.0), Uttarakhand boundary from geoBoundaries (DataMeet, CC BY 2.5 IN).
+
 ---
 
 ## Quick Start Guide

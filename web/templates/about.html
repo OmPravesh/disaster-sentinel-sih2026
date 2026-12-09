@@ -10,7 +10,8 @@
     <span class="chip" style="background:rgb(var(--accent-rgb) / .08);color:var(--accent)">Edge AI · LoRa · Multi-hazard</span>
     <h2 class="text-[28px] lg:text-[34px] font-semibold tracking-tight leading-tight">Warn before the limit is crossed, even with no internet.</h2>
     <p class="text-[15px]" style="color:var(--ink-2)">Solar ESP32 stations stream sensor data over 433 MHz LoRa to a Jetson Orin Nano. The hub classifies each reading,
-      forecasts 50 minutes ahead, and drives sirens, strobes and SMS on its own.</p>
+      forecasts 50 to 75 minutes ahead, rates today's landslide and fire danger from live weather when online,
+      and drives sirens, strobes and SMS on its own.</p>
   </div>
   <div class="flex gap-2"><a href="/monitoring" class="btn btn-line h-10 px-4">Live telemetry</a><a href="/map" class="btn h-10 px-4 text-white" style="background:var(--accent-fill)">Open map</a></div>
 </section>
@@ -21,7 +22,7 @@
     {% for n, t, d, i in [
       ('01','Sense','3 sensor layers per station','fa-gauge-high'), ('02','Condition','ESP32 calibration + anomaly score','fa-microchip'),
       ('03','Transmit','LoRa 433 MHz, no internet','fa-tower-broadcast'), ('04','Classify','Random Forest, < 1 ms','fa-code-branch'),
-      ('05','Forecast','GRU, +10 to +50 min','fa-chart-line'), ('06','Alert','Dashboard, siren, strobe','fa-bell'),
+      ('05','Forecast','GRU, up to +75 min','fa-chart-line'), ('06','Alert','Dashboard, siren, strobe','fa-bell'),
       ('07','Respond','SIM800L SMS to NDRF','fa-tower-cell')] %}
     <li class="tile !p-3 gap-1.5">
       <span class="flex items-center justify-between"><i class="fa-solid {{ i }}" style="color:var(--accent)"></i><span class="tnum">{{ n }}</span></span>
@@ -43,8 +44,8 @@
       <div class="s-name">Random Forest · now</div>
       <div class="text-[13px]" style="color:var(--ink-2)">Each packet classified Safe, Warning or Hazardous in under 1 ms. Hard limits always win.</div></div></div>
     <div class="flex gap-3"><span class="s-ico"><i class="fa-solid fa-chart-line"></i></span><div>
-      <div class="s-name">PyTorch GRU · next 50 min</div>
-      <div class="text-[13px]" style="color:var(--ink-2)">A 10-reading window projects +10 … +50 min and the minutes left before a limit.</div></div></div>
+      <div class="s-name">PyTorch GRU · next 50–75 min</div>
+      <div class="text-[13px]" style="color:var(--ink-2)">A 10-step window projects five steps ahead and the minutes left before a limit. The flood GRU uses 15-min steps learned from real CWC river gauges in Uttarakhand.</div></div></div>
   </div>
   <div class="card p-5">
     <h2 class="text-[15px] font-semibold mb-3">Why edge, not cloud</h2>

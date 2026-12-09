@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {#
-  Forecasts — per station: observed + GRU +50 min forecast against limits, the five steps as a table,
+  Forecasts — per station: observed + GRU forecast against limits, the five steps as a table,
   and the hub's recent readings. CSV export of both. Station in the URL hash (#FLD1).
 #}
 {% block title %}Forecasts · Disaster Sentinel{% endblock %}
 {% block page_title %}Forecasts{% endblock %}
-{% block page_subtitle %}Jetson GRU · 10-minute steps to +50 min{% endblock %}
+{% block page_subtitle %}Jetson GRU · five steps ahead{% endblock %}
 
 {% block content %}
 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -21,8 +21,8 @@
         <div id="fValue" class="text-[26px] font-semibold tnum tracking-tight">—</div>
       </div>
       <div class="flex gap-6">
-        <div class="stat"><span>+50 min</span><span id="fEnd" class="tnum">—</span></div>
-        <div class="stat" data-tip="GRU probability of a hazardous state 30 min ahead"><span>Breach risk</span><span id="fRisk" class="tnum">—</span></div>
+        <div class="stat"><span id="fEndLabel">Forecast</span><span id="fEnd" class="tnum">—</span></div>
+        <div id="fRiskStat" class="stat"><span id="fRiskLabel">Risk</span><span id="fRisk" class="tnum">—</span></div>
         <div class="stat"><span>Breach in</span><span id="fLead" class="tnum">—</span></div>
       </div>
     </div>
@@ -89,7 +89,10 @@
     document.getElementById('fLabel').textContent = `${m.metric} · ${v.id} · ${m.place}`;
     document.getElementById('fValue').innerHTML = `${fmtNum(v.value, m.dp)} <span class="text-[14px] font-normal" style="color:var(--muted)">${m.unit}</span>`;
     document.getElementById('fEnd').textContent = v.end != null ? `${fmtNum(v.end, m.dp)} ${m.unit}` : '—';
-    document.getElementById('fRisk').textContent = v.risk != null ? `${fmtNum(v.risk, v.risk < 10 ? 1 : 0)}%` : '—';
+    document.getElementById('fEndLabel').textContent = v.horizon ? `+${v.horizon} min` : 'Forecast';
+    document.getElementById('fRiskLabel').textContent = v.riskLabel;
+    document.getElementById('fRiskStat').setAttribute('data-tip', v.riskTip);
+    document.getElementById('fRisk').textContent = v.risk ?? '—';
     const lead = document.getElementById('fLead');
     lead.textContent = v.breach ? `${v.breach.min} min` : 'None';
     lead.style.color = v.breach ? `var(--${v.breach.level}-ink)` : 'var(--ink)';
@@ -99,7 +102,7 @@
     const margin = x => m.lower ? x - v.crit : v.crit - x;
     document.getElementById('stepRows').innerHTML = v.steps.map((x, i) => {
       const g = margin(x), past = g <= 0, nearWarn = m.lower ? x <= v.warn : x >= v.warn;
-      return `<tr><td>+${(i + 1) * 10} min</td><td class="num">${fmtNum(x, m.dp)} ${m.unit}</td>
+      return `<tr><td>+${v.fc.future_steps[i].time_min} min</td><td class="num">${fmtNum(x, m.dp)} ${m.unit}</td>
         <td class="num" style="color:${past ? 'var(--crit-ink)' : 'var(--ink-2)'}">${past ? 'past by ' : ''}${fmtNum(Math.abs(g), m.dp)}</td>
         <td class="num">${past ? '<span class="chip chip-crit">Critical</span>' : nearWarn ? '<span class="chip chip-warn">Warning</span>' : ''}</td></tr>`;
     }).join('') || '<tr><td colspan="4" style="color:var(--muted)">No forecast for this station.</td></tr>';
@@ -114,7 +117,7 @@
     const v = ui.vm(sel, d.nodes[sel], d.forecasts[sel]);
     const rows = [['kind', 'time', v.m.metric + ' (' + v.m.unit + ')'],
       ...history.map(h => ['observed', h.time, h[HIST_KEY[sel]]]),
-      ...v.steps.map((x, i) => ['forecast', `+${(i + 1) * 10} min`, x])];
+      ...v.steps.map((x, i) => ['forecast', `+${v.fc.future_steps[i].time_min} min`, x])];
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' }));
     a.download = `sentinel_${sel}_${new Date().toISOString().slice(0, 16).replace(':', '')}.csv`;
