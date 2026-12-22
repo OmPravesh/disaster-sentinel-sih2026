@@ -37,7 +37,7 @@ The Jetson runs **layered sensor confirmation** and a **PyTorch GRU neural netwo
 
 Narrated 3D + maths explainers (1080p, English narration) that walk through the whole system, from the sensors to the dashboard. All videos are on the [**Tutorial videos release**](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/tag/tutorial-videos-v1); the source for every scene is in [`media/math_explainer/`](media/math_explainer/).
 
-**Start here:** [▶ 2-minute 3D overview](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/disaster_sentinel_explainer.mp4)
+**Start here:** [▶ 2-minute 3D overview](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/disaster_sentinel_explainer.mp4) · **New:** [Real-Data Series, 4 videos](#real-data-series-how-the-ai-models-are-trained)
 
 | Video | What it covers | Length | Links |
 |---|---|---|---|
@@ -51,12 +51,19 @@ Narrated 3D + maths explainers (1080p, English narration) that walk through the 
 | **Pollution node** (POL4) | MQ-135, AQI bands, GP2Y1010 dust sensor, shared SPI, TFT screen | 8:54 | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/node_pollution.mp4) · [subtitles](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/node_pollution.srt) |
 | **Software A**: From radio waves to a web server | Architecture, Jetson, Linux, IP/ports/HTTP, SSH + tunnel, SX1278 over SPI, decoding | 13:47 | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/software_a.mp4) · [subtitles](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/software_a.srt) |
 | **Software B**: From the server to your screen | Flask API, AI on every packet, browser polling, dashboard tour, alarms + SMS, hands-on | 10:46 | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/software_b.mp4) · [subtitles](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/software_b.srt) |
-| **Real data 1**: How satellites see the Earth | Orbits, infrared light, how a satellite spots a fire smaller than a pixel, plus the weather, river and landslide sources | 15:33 | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/data1.mp4) · [subtitles](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/data1.srt) |
-| **Real data 2**: Why real data beats made-up data | The old synthetic floods against real river, rain, fire and landslide records, on a 3D map | 11:26 | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/data2.mp4) · [subtitles](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/data2.srt) |
-| **Real data 3**: Cleaning and preparing the data | Impossible readings, spikes and stuck sensors, training windows, rare events, fair train/test splits | 14:25 | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/data3.mp4) · [subtitles](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/data3.srt) |
-| **Real data 4**: Training and results | How the flood, fire and landslide models learn, ROC curves, alarm thresholds, what works and what doesn't | 16:01 | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/data4.mp4) · [subtitles](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/data4.srt) |
 
-Parts 1–5 follow one flood reading from the river to the AI. The node episodes do the same for the other three nodes, and the two software episodes explain the Jetson, the API and how to open the dashboard from a laptop over SSH. The four real-data episodes show where the training data for the flood, fire and landslide models comes from, how it is cleaned, and how well the models really do.
+Parts 1–5 follow one flood reading from the river to the AI. The node episodes do the same for the other three nodes, and the two software episodes explain the Jetson, the API and how to open the dashboard from a laptop over SSH.
+
+### Real-Data Series: How the AI Models Are Trained
+
+Four videos on where the training data for the flood, fire and landslide models comes from, how it is cleaned, and how well the models really do.
+
+| Video | What it covers | Length | Links |
+|---|---|---|---|
+| 1. **How satellites see the Earth** | Orbits, infrared light, how a satellite spots a fire smaller than a pixel, plus the weather, river and landslide sources | 15:33 | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/data1.mp4) · [subtitles](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/data1.srt) |
+| 2. **Why real data beats made-up data** | The old synthetic floods against real river, rain, fire and landslide records, on a 3D map | 11:26 | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/data2.mp4) · [subtitles](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/data2.srt) |
+| 3. **Cleaning and preparing the data** | Impossible readings, spikes and stuck sensors, training windows, rare events, fair train/test splits | 14:25 | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/data3.mp4) · [subtitles](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/data3.srt) |
+| 4. **Training and results** | How the flood, fire and landslide models learn, ROC curves, alarm thresholds, what works and what doesn't | 16:01 | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/data4.mp4) · [subtitles](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/data4.srt) |
 
 ## Project Gallery & Hardware Showcase
 
@@ -360,6 +367,8 @@ The system includes a lightweight GRU (Gated Recurrent Unit) time-series model r
 - **Auto-Training**: If model weights are missing at startup, the system automatically generates synthetic data and trains the model (~30 seconds) before serving alerts.
 
 ### Models trained on real Uttarakhand data
+
+Video explanation: [Real-Data Series](#real-data-series-how-the-ai-models-are-trained) (4 parts).
 
 The web hub's flood forecast and its landslide and fire danger come from real records, tested on later years the models never saw. Each one is saved only if it beats a simple rule:
 
