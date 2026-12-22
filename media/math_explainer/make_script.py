@@ -2,7 +2,8 @@
 import ast, pathlib, re, sys
 
 part = sys.argv[1]
-out = [f"# Disaster Sentinel — {part.capitalize()} narration script", "", "voice: Kokoro `am_michael` · 1920×1080 @ 60 fps", ""]
+name = f"Real data · Part {part[4:]}" if part.startswith("data") else part.capitalize()
+out = [f"# Disaster Sentinel — {name} narration script", "", "voice: Kokoro `am_michael` · 1920×1080 @ 60 fps", ""]
 for f in sorted(pathlib.Path(part).glob("s0*.py")):
     tree = ast.parse(f.read_text())
     doc = (ast.get_docstring(tree) or f.stem).split("—", 1)[-1].strip().rstrip(".")

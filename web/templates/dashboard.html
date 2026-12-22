@@ -3,12 +3,12 @@
 {#
   Overview — built with the dashboard-design skill.
 
-  Question:  "Is any station in danger now or in the next 50 minutes, and what do I do about it?"
+  Question:  "Is any station in danger now or within its forecast window, and what do I do about it?"
   Numbers:   alerts now · next predicted breach · stations live · alarms state · per-station reading vs limits.
   Problems → action:
     status Hazardous (reading past critical)        → red "Critical" chip ▲ + "Send SOS" on the row
     status Warning / reading past warning limit      → amber "Warning" chip + "Open" to telemetry
-    GRU forecast crosses critical within 50 min      → red "in N min" chip + "Siren on" on the row
+    GRU forecast crosses critical in its window      → red "in N min" chip + "Siren on" on the row
     no LoRa packet for 15 s (or never)               → amber "No signal" + "Check link" to Hub & LoRa
   Limits come from server LIMITS (forecast.thresholds), falling back to SENTINEL_STATIONS in base.html.
   FLD1 is the distance from the sensor down to the water: lower is worse, critical under 3 m.
@@ -22,7 +22,7 @@
 
 {% block title %}Overview · Disaster Sentinel{% endblock %}
 {% block page_title %}Overview{% endblock %}
-{% block page_subtitle %}Uttarakhand · 4 stations · 50 min forecast{% endblock %}
+{% block page_subtitle %}Uttarakhand · 4 stations · live forecast{% endblock %}
 
 
 
@@ -34,10 +34,10 @@
     <div id="kpiAlertsVal" class="kpi-val tnum"><span class="skel">0</span></div>
     <div id="kpiAlertsFoot" class="kpi-foot tnum">of 4 stations</div>
   </div>
-  <div id="kpiBreach" class="card kpi" data-tip="Earliest time a GRU forecast crosses a critical limit, 10-minute steps up to 50 min">
+  <div id="kpiBreach" class="card kpi" data-tip="Earliest time a GRU forecast crosses a critical limit, within each station's forecast window">
     <div class="kpi-head"><span>Next breach</span><span class="kpi-ico"><i class="fa-regular fa-clock"></i></span></div>
     <div id="kpiBreachVal" class="kpi-val tnum"><span class="skel">None</span></div>
-    <div id="kpiBreachFoot" class="kpi-foot tnum">next 50 min</div>
+    <div id="kpiBreachFoot" class="kpi-foot tnum">forecast window</div>
   </div>
   <div id="kpiLive" class="card kpi" data-tip="Stations that sent a LoRa packet in the last 15 s">
     <div class="kpi-head"><span>Stations live</span><span class="kpi-ico"><i class="fa-solid fa-tower-broadcast"></i></span></div>
@@ -59,7 +59,7 @@
   </div>
   <div class="board-head">
     <span>Station</span><span>Status</span><span class="text-right">Now</span>
-    <span>Position vs limits</span><span>+50 min</span><span>Link</span><span></span>
+    <span>Position vs limits</span><span>Forecast</span><span>Link</span><span></span>
   </div>
   <div id="stationRows"></div>
 </section>
@@ -76,8 +76,8 @@
     </div>
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div class="flex gap-6">
-        <div class="stat"><span>+50 min</span><span id="fcEnd" class="tnum">—</span></div>
-        <div class="stat" data-tip="Model probability that the station is hazardous 30 min from now"><span>Breach risk</span><span id="fcRisk" class="tnum">—</span></div>
+        <div class="stat"><span id="fcEndLabel">Forecast</span><span id="fcEnd" class="tnum">—</span></div>
+        <div id="fcRiskStat" class="stat"><span id="fcRiskLabel">Risk</span><span id="fcRisk" class="tnum">—</span></div>
         <div class="stat"><span>Breach in</span><span id="fcLead" class="tnum">—</span></div>
       </div>
       <div id="fcLegend"></div>
@@ -134,7 +134,7 @@
     const b = vms.filter(v => v.breach).sort((a, c) => (a.breach.level === c.breach.level ? a.breach.min - c.breach.min : a.breach.level === 'crit' ? -1 : 1))[0];
     if (b) setKpi('kpiBreach', b.breach.level === 'crit' ? 'is-crit' : 'is-warn', `${b.breach.min} min`,
       `${b.id} · ${b.breach.level === 'crit' ? 'critical' : 'warning'} limit`);
-    else setKpi('kpiBreach', null, 'None', 'next 50 min');
+    else setKpi('kpiBreach', null, 'None', 'forecast window');
 
     const live = vms.filter(v => v.live);
     const weakest = live.length ? Math.min(...live.map(v => v.rssi)) : null;
@@ -162,7 +162,7 @@
       const arrow = v.end > v.value * 1.02 ? 'fa-arrow-trend-up' : v.end < v.value * 0.98 ? 'fa-arrow-trend-down' : 'fa-arrow-right';
       fcst = `<span class="tnum text-[13px]" style="color:var(--ink-2)"><i class="fa-solid ${arrow} text-[11px] mr-1" style="color:var(--muted)"></i>${fmtNum(v.end, v.m.dp)} ${esc(v.m.unit)}</span>`;
     } else fcst = `<span style="color:var(--muted)">—</span>`;
-    const fcTip = v.steps.length ? `GRU +10…+50 min: ${v.steps.map(x => fmtNum(x, v.m.dp)).join(' · ')} ${v.m.unit}` : 'No forecast';
+    const fcTip = v.steps.length ? `GRU to +${v.horizon} min: ${v.steps.map(x => fmtNum(x, v.m.dp)).join(' · ')} ${v.m.unit}` : 'No forecast';
 
     let link;
     if (v.live) link = `<span class="tnum">${ago(v.lastAgo)} ago</span><br><span class="tnum" style="color:var(--muted)">${v.rssi} dBm · ${v.battery}%</span>`;
@@ -207,7 +207,10 @@
     document.getElementById('fcLabel').textContent = `${v.m.metric} · ${v.id}`;
     document.getElementById('fcValue').innerHTML = `${fmtNum(v.value, v.m.dp)} <span class="text-[14px] font-normal" style="color:var(--muted)">${esc(v.m.unit)}</span>`;
     document.getElementById('fcEnd').textContent = v.end != null ? `${fmtNum(v.end, v.m.dp)} ${v.m.unit}` : '—';
-    document.getElementById('fcRisk').textContent = v.risk != null ? (v.risk > 0 && v.risk < 0.1 ? '<0.1%' : `${fmtNum(v.risk, v.risk < 10 ? 1 : 0)}%`) : '—';
+    document.getElementById('fcEndLabel').textContent = v.horizon ? `+${v.horizon} min` : 'Forecast';
+    document.getElementById('fcRiskLabel').textContent = v.riskLabel;
+    document.getElementById('fcRiskStat').setAttribute('data-tip', v.riskTip);
+    document.getElementById('fcRisk').textContent = v.risk ?? '—';
     const lead = document.getElementById('fcLead');
     lead.textContent = v.breach ? `${v.breach.min} min` : 'None';
     lead.style.color = v.breach ? (v.breach.level === 'crit' ? 'var(--crit-ink)' : 'var(--warn-ink)') : 'var(--ink)';

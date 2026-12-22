@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {#
   Live telemetry — one card per station: primary reading on a limit meter (replaces the old dial gauges:
-  danger is always to the right, so FLD1, where LOWER distance is worse, reads like the others), +50 min forecast,
+  danger is always to the right, so FLD1, where LOWER distance is worse, reads like the others), GRU forecast,
   every secondary sensor, and link health. Filter tabs keep the #flood / #landslide / #fire / #pollution anchors.
 #}
 {% block title %}Live telemetry · Disaster Sentinel{% endblock %}
@@ -70,9 +70,9 @@
       </div>
 
       <div class="flex flex-wrap gap-x-8 gap-y-2">
-        <div class="stat"><span>+50 min</span><span>${fc}</span></div>
-        <div class="stat" data-tip="GRU probability of a hazardous state 30 min ahead"><span>Breach risk</span>
-          <span class="tnum">${v.risk != null ? `${fmtNum(v.risk, v.risk < 10 ? 1 : 0)}%` : '—'}</span></div>
+        <div class="stat"><span>${v.horizon ? `+${v.horizon} min` : 'Forecast'}</span><span>${fc}</span></div>
+        <div class="stat" data-tip="${esc(v.riskTip)}"><span>${esc(v.riskLabel)}</span>
+          <span class="tnum">${v.risk != null ? esc(v.risk) : '—'}</span></div>
         <div class="stat"><span>Limits</span><span class="tnum">${v.m.lower ? 'under ' : ''}${fmtNum(v.warn, 1)} · ${fmtNum(v.crit, 1)} ${esc(v.m.unit)}</span></div>
       </div>
 

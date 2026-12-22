@@ -35,6 +35,15 @@ The software series explains the hub and the dashboard (`soft_common.py` holds t
 
 Screenshots in `software/shots/` were captured from `web/server.py` running drills, with place names replaced by generic labels.
 
+The real-data series explains the models trained on real Uttarakhand records (`data_common.py` holds its shared helpers, `realdata_extract.py` collects the numbers shown on screen into `realdata.json`, and `geo/` holds the coastline and terrain for the maps). Real place names are used here on purpose:
+
+| Episode | Topic | Video |
+|---------|-------|-------|
+| `data1` | **How satellites see the Earth** (15:33): Orbits (√(GM/r), sun-synchronous passes), Planck/Wien, sub-pixel fire detection, one real FIRMS row, and an honest look at ERA5, CWC gauges and NASA's landslide catalog | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/data1.mp4) · [srt](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/data1.srt) |
+| `data2` | **Why real data beats made-up data** (11:26): The old made-up storms vs real river windows, a 3D terrain map of all the data, a real monsoon at one gauge, the fire and landslide records, how the live hub uses real weather | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/data2.mp4) · [srt](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/data2.srt) |
+| `data3` | **Cleaning and preparing the data** (14:25): Download traps, the cleaning rules, gauges that don't fit, 10 + 5 step windows, the rare-event problem, fire and landslide rows, why the test must be the future | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/data3.mp4) · [srt](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/data3.srt) |
+| `data4` | **Training and results** (16:01): GRU training, level forecast vs two simple rules, the ROC curve from scratch, choosing an alarm threshold, a common-sense test, the fire and landslide models, an honest scorecard | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/data4.mp4) · [srt](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/data4.srt) |
+
 ## Layout
 
 - `common.py`: palette, captions, the narrated `line()` helper, and drawing helpers (waveforms, chips, bit cells, meshes).

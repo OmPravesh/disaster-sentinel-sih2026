@@ -1,30 +1,117 @@
 {
   "features": [
-    "River_Water_Level_m",
-    "Rainfall_mm",
-    "Rainfall_Intensity_mm_hr",
-    "Atmospheric_Pressure_hPa",
-    "Temperature_C",
-    "Relative_Humidity_pct"
+    "dlevel_m",
+    "rain_1h_mm",
+    "rain_24h_mm"
   ],
-  "target": "River_Water_Level_m",
-  "target_idx": 0,
   "min": {
-    "River_Water_Level_m": 0.5,
-    "Rainfall_mm": 0.0,
-    "Rainfall_Intensity_mm_hr": 0.0,
-    "Atmospheric_Pressure_hPa": 970.0,
-    "Temperature_C": 10.0,
-    "Relative_Humidity_pct": 30.0
+    "dlevel_m": -2.0,
+    "rain_1h_mm": 0.0,
+    "rain_24h_mm": 0.0
   },
   "max": {
-    "River_Water_Level_m": 18.5,
-    "Rainfall_mm": 400.0,
-    "Rainfall_Intensity_mm_hr": 120.0,
-    "Atmospheric_Pressure_hPa": 1035.0,
-    "Temperature_C": 42.0,
-    "Relative_Humidity_pct": 100.0
+    "dlevel_m": 2.0,
+    "rain_1h_mm": 30.0,
+    "rain_24h_mm": 200.0
   },
-  "target_min": 0.5,
-  "target_max": 18.5
+  "target": "dlevel_m",
+  "target_min": -2.0,
+  "target_max": 2.0,
+  "relative": true,
+  "step_min": 15,
+  "rapid_rise_m": 0.5,
+  "epochs": 14,
+  "rise_calibration": [
+    1.2216787647204863,
+    -2.176071808355815
+  ],
+  "rise_calibration_fit_on": "2026 monsoon",
+  "test": "2026 monsoon",
+  "metrics": {
+    "no_change": {
+      "mae_all_m": [
+        0.014,
+        0.019,
+        0.024,
+        0.028,
+        0.033
+      ],
+      "mae_moving_m": [
+        0.096,
+        0.154,
+        0.209,
+        0.261,
+        0.308
+      ],
+      "rapid_rise_auc": 0.5
+    },
+    "trend": {
+      "mae_all_m": [
+        0.017,
+        0.024,
+        0.031,
+        0.038,
+        0.046
+      ],
+      "mae_moving_m": [
+        0.099,
+        0.158,
+        0.212,
+        0.266,
+        0.322
+      ],
+      "rapid_rise_auc": 0.627
+    },
+    "gru": {
+      "mae_all_m": [
+        0.015,
+        0.019,
+        0.024,
+        0.029,
+        0.033
+      ],
+      "mae_moving_m": [
+        0.095,
+        0.152,
+        0.206,
+        0.256,
+        0.303
+      ],
+      "rapid_rise_auc": 0.857
+    }
+  },
+  "windows": 155992,
+  "stations": [
+    [
+      "AG6-1250",
+      "Marchula1",
+      "Uttarakhand"
+    ],
+    [
+      "AG6-1114",
+      "Karnaprayag (P)",
+      "Uttarakhand"
+    ],
+    [
+      "AG6-1115",
+      "Lambagarh",
+      "Uttarakhand"
+    ],
+    [
+      "AG6-1364",
+      "Marchula_1",
+      "Uttarakhand"
+    ],
+    [
+      "AG6-1259",
+      "Rudraprayag_3",
+      "Uttarakhand"
+    ],
+    [
+      "73DA46AE",
+      "Ukhimath",
+      "Uttarakhand"
+    ]
+  ],
+  "data": "CWC 15-min river levels from India-WRIS + ERA5 hourly rain via Open-Meteo"
 }

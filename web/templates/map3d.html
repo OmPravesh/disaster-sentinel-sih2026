@@ -828,7 +828,7 @@
     document.getElementById('metricThreshold3D').textContent = `Critical ${m.lower ? '<' : '>'} ${fmtNum(v.crit, m.dp)} ${m.unit}`;
     document.getElementById('metricValue3D').textContent = v.everSeen ? `${fmtNum(v.value, m.dp)} ${m.unit}` : '—';
     const risk = document.getElementById('metricRiskLevel3D');
-    risk.textContent = !v.live ? 'No data' : v.risk != null ? `${fmtNum(v.risk, v.risk < 10 ? 1 : 0)}% breach risk` : BADGE3D[st][0];
+    risk.textContent = !v.live ? 'No data' : v.risk != null ? `${v.risk} ${v.riskLabel}` : BADGE3D[st][0];
     risk.className = `text-xs font-semibold uppercase ${st === 'crit' ? 'text-rose-600' : st === 'ok' ? 'text-emerald-600' : 'text-amber-600'}`;
     if (st !== 'ok') document.getElementById('topographicNote3D').textContent = !v.live
       ? (v.everSeen ? `No packet for ${ui.ago(v.lastAgo)}. Terrain model shown; readings are the last received.` : 'Waiting for the first packet from this station.')

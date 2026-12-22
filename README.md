@@ -37,7 +37,7 @@ The Jetson runs **layered sensor confirmation** and a **PyTorch GRU neural netwo
 
 Narrated 3D + maths explainers (1080p, English narration) that walk through the whole system, from the sensors to the dashboard. All videos are on the [**Tutorial videos release**](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/tag/tutorial-videos-v1); the source for every scene is in [`media/math_explainer/`](media/math_explainer/).
 
-**Start here:** [▶ 2-minute 3D overview](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/disaster_sentinel_explainer.mp4)
+**Start here:** [▶ 2-minute 3D overview](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/disaster_sentinel_explainer.mp4) · **New:** [Real-Data Series, 4 videos](#real-data-series-how-the-ai-models-are-trained)
 
 | Video | What it covers | Length | Links |
 |---|---|---|---|
@@ -53,6 +53,17 @@ Narrated 3D + maths explainers (1080p, English narration) that walk through the 
 | **Software B**: From the server to your screen | Flask API, AI on every packet, browser polling, dashboard tour, alarms + SMS, hands-on | 10:46 | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/software_b.mp4) · [subtitles](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/software_b.srt) |
 
 Parts 1–5 follow one flood reading from the river to the AI. The node episodes do the same for the other three nodes, and the two software episodes explain the Jetson, the API and how to open the dashboard from a laptop over SSH.
+
+### Real-Data Series: How the AI Models Are Trained
+
+Four videos on where the training data for the flood, fire and landslide models comes from, how it is cleaned, and how well the models really do.
+
+| Video | What it covers | Length | Links |
+|---|---|---|---|
+| 1. **How satellites see the Earth** | Orbits, infrared light, how a satellite spots a fire smaller than a pixel, plus the weather, river and landslide sources | 15:33 | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/data1.mp4) · [subtitles](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/data1.srt) |
+| 2. **Why real data beats made-up data** | The old synthetic floods against real river, rain, fire and landslide records, on a 3D map | 11:26 | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/data2.mp4) · [subtitles](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/data2.srt) |
+| 3. **Cleaning and preparing the data** | Impossible readings, spikes and stuck sensors, training windows, rare events, fair train/test splits | 14:25 | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/data3.mp4) · [subtitles](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/data3.srt) |
+| 4. **Training and results** | How the flood, fire and landslide models learn, ROC curves, alarm thresholds, what works and what doesn't | 16:01 | [▶ Watch](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/data4.mp4) · [subtitles](https://github.com/OmPravesh/disaster-sentinel-sih2026/releases/download/tutorial-videos-v1/data4.srt) |
 
 ## Project Gallery & Hardware Showcase
 
@@ -354,6 +365,31 @@ The system includes a lightweight GRU (Gated Recurrent Unit) time-series model r
 - **Input**: 30-timestep sliding window of sensor anomaly scores.
 - **Output**: Disaster probability forecasts for **T+15**, **T+30**, and **T+60 minutes**.
 - **Auto-Training**: If model weights are missing at startup, the system automatically generates synthetic data and trains the model (~30 seconds) before serving alerts.
+
+### Models trained on real Uttarakhand data
+
+Video explanation: [Real-Data Series](#real-data-series-how-the-ai-models-are-trained) (4 parts).
+
+The web hub's flood forecast and its landslide and fire danger come from real records, tested on later years the models never saw. Each one is saved only if it beats a simple rule:
+
+| Station | Model | Trained on | Tested on | Result |
+|---|---|---|---|---|
+| FLD1 flood | GRU, 15-min steps to +75 min, plus the chance of a 0.5 m rise | CWC river gauges at Karnaprayag, Lambagarh, Rudraprayag and Marchula (India-WRIS) + ERA5 hourly rain, 2023–2025 | 2026 monsoon | Rapid-rise warning AUC 0.857 (trend rule 0.627); level error on moving water 0.303 m at +75 min (no-change 0.308 m) |
+| SLD2 landslide | Logistic regression on 30 days of rain + soil moisture | 89 rain-triggered landslides (NASA Global Landslide Catalog), 2007–2013 | 2014–2016, 36 landslides | ROC-AUC 0.706 (3-day rain rule 0.637) |
+| FIR3 fire | Boosted trees on daily heat, dryness, wind and rain | NASA FIRMS VIIRS fires in 14 forest cells, 2012–2021 | 2022–2025 | ROC-AUC 0.809 (fire calendar 0.712) |
+
+Live, the hub fetches the same weather from Open-Meteo (ECMWF) every 30 minutes; landslide and fire show as a 0–100 danger for the day. The raw data stays on the training machine (`data/`, git-ignored, ~25 MB); only the model files go to the Jetson. To rebuild everything:
+
+```bash
+python ai/downloaders/download_cwc_levels.py
+python ai/downloaders/download_landslide_events.py
+python ai/downloaders/download_fire_events.py
+python ai/train_flood_real.py
+python ai/train_landslide_real.py
+python ai/train_fire_real.py
+```
+
+Data: India-WRIS (Central Water Commission), NASA Global Landslide Catalog, NASA FIRMS, weather data by [Open-Meteo.com](https://open-meteo.com) (ERA5 and ECMWF, CC BY 4.0), Uttarakhand boundary from geoBoundaries (DataMeet, CC BY 2.5 IN).
 
 ---
 

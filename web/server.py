@@ -1,7 +1,10 @@
 import os
 import sys
 import time
-from datetime import datetime
+import threading
+import urllib.parse
+import urllib.request
+from datetime import date, datetime, timedelta, timezone
 import json
 import numpy as np
 try:
@@ -202,17 +205,66 @@ def load_gru_models():
 
 load_gru_models()
 
+# Real-data danger models (see ai/train_landslide_real.py, ai/train_fire_real.py): today's danger of a
+# rain-triggered landslide at SLD2 and of a forest fire around FIR3, from live weather at the node.
+danger_models = {}
+for _nid, _name in (("SLD2", "landslide_rain_model"), ("FIR3", "fire_danger_model")):
+    try:
+        from ai.real_features import fire_features, landslide_features  # also needed to unpickle the models
+        with open(os.path.join(MODELS_DIR, _name + ".json")) as _f:
+            danger_models[_nid] = (joblib.load(os.path.join(MODELS_DIR, _name + ".joblib")), json.load(_f))
+        print(f"[OK] Loaded {_name} (real data) for {_nid}")
+    except Exception as e:  # a missing file or a scikit-learn version mismatch must not stop the hub
+        print(f"[WARN] {_name} not loaded ({e}): {_nid} keeps the GRU risk")
+
+# Live weather for the real-data models: Open-Meteo's ECMWF IFS feed (the model family behind the ERA5 training
+# data), fetched in the background every 30 min so a slow network never delays a forecast. FLD1 uses the last
+# 24 h of hourly rain, SLD2 and FIR3 the last 31 days of daily weather. Weather data by Open-Meteo.com (CC BY 4.0).
+WEATHER_DAILY = {"SLD2": "precipitation_sum,soil_moisture_0_to_7cm_mean,soil_moisture_7_to_28cm_mean,"
+                         "soil_moisture_28_to_100cm_mean",
+                 "FIR3": "temperature_2m_max,relative_humidity_2m_min,wind_speed_10m_max,vapour_pressure_deficit_max,"
+                         "precipitation_sum,soil_moisture_0_to_7cm_mean"}
+IST = timezone(timedelta(hours=5, minutes=30))
+live_weather = {}  # node_id -> Open-Meteo reply + "fetched" (IST)
+
+def weather_loop():
+    while True:
+        failed = False
+        for nid in ("FLD1", "SLD2", "FIR3"):
+            gps = node_states[nid]["gps"]
+            q = {"latitude": gps["lat"], "longitude": gps["lng"], "models": "ecmwf_ifs025", "timezone": "Asia/Kolkata",
+                 "past_days": 31, "forecast_days": 1,
+                 **({"hourly": "precipitation"} if nid == "FLD1" else {"daily": WEATHER_DAILY[nid]})}
+            try:
+                with urllib.request.urlopen("https://api.open-meteo.com/v1/forecast?" + urllib.parse.urlencode(q),
+                                            timeout=30) as r:
+                    live_weather[nid] = {**json.load(r), "fetched": datetime.now(IST).strftime("%d %b %H:%M")}
+            except Exception as e:  # keep the last good data and try again sooner
+                failed = True
+                print(f"[WARN] live weather for {nid}: {e}")
+        time.sleep(300 if failed else 1800)
+
+def weather_inputs(node_id):
+    """FLD1's rain inputs as its GRU was trained: rain of the last finished hour and of the 24 h up to it (IST)."""
+    w = live_weather.get("FLD1") if node_id == "FLD1" else None
+    if not w:
+        return {}
+    times, rain = w["hourly"]["time"], w["hourly"]["precipitation"]
+    hour = datetime.now(IST).strftime("%Y-%m-%dT%H:00")
+    i = times.index(hour) if hour in times else -1
+    day = rain[i - 23:i + 1] if i >= 23 else []
+    if not day or None in day:
+        return {}
+    return {"rain_1h_mm": float(day[-1]), "rain_24h_mm": float(sum(day))}
+
 # FLD1 measures the DISTANCE from the fixed ultrasonic sensor down to the water (lower = higher water).
 FLOOD_WARN_DIST_M = 4.5
 FLOOD_CRIT_DIST_M = 3.0
 
 def flood_level(dist_m):
-    # shortcut: the flood RF/GRU models were trained on water LEVEL (warn 6 m, crit 10 m). This linear map lines
+    # shortcut: the flood RF model was trained on synthetic water LEVEL (warn 6 m, crit 10 m). This linear map lines
     # those limits up with distance warn 4.5 m / crit 3 m (and 6 m sensor range -> level 2). Retrain on distance later.
     return 18.0 - (8.0 / 3.0) * float(dist_m)
-
-def flood_distance(level_m):
-    return (18.0 - float(level_m)) * 3.0 / 8.0
 
 # One limits table: (sensor key, warning, critical, lower_is_worse). Used by the forecast and by the status rule.
 LIMITS = {
@@ -241,10 +293,12 @@ def model_row(hazard_key, sensors):
     return pd.DataFrame([{c: src.get(c, 0.0) for c in models[hazard_key].feature_names_in_}])
 
 # Rolling sequence buffer for all 4 GRU temporal inputs.
-# Each row is ONE 10-MINUTE STEP (the mean of every packet in that window), because the GRUs in
-# ai/train_gru.py were trained on 10-minute steps. Packets arrive every few seconds, so feeding
-# them in raw would squeeze ~50 s of data into what the model reads as ~100 min.
-GRU_STEP_SEC = 600
+# Each row is ONE MODEL STEP (the mean of every packet in that window): 15 min for the flood GRU trained on
+# CWC 15-min river levels, 10 min for the others. Packets arrive every few seconds, so feeding them in raw
+# would squeeze ~50 s of data into what the model reads as hours.
+def step_sec(node_id):
+    return int(gru_scalers.get(node_id, {}).get("step_min", 10)) * 60
+
 node_sequence_buffers = {
     "FLD1": [],
     "SLD2": [],
@@ -272,15 +326,15 @@ def seed_sequence_buffers():
 
 seed_sequence_buffers()
 
-# Open 10-minute window per node: {"start": epoch_s, "sums": {key: [total, count]}}
+# Open step window per node: {"start": epoch_s, "sums": {key: [total, count]}}
 _gru_bins = {}
 
 def add_to_gru_step(node_id, sensors, now):
-    """Average packets into 10-minute steps; close the window into the GRU buffer once it has elapsed."""
+    """Average packets into model steps; close the window into the GRU buffer once it has elapsed."""
     b = _gru_bins.get(node_id)
-    if b and now - b["start"] >= GRU_STEP_SEC:
+    if b and now - b["start"] >= step_sec(node_id):
         row = {k: round(s / c, 3) for k, (s, c) in b["sums"].items()}
-        steps = int((now - b["start"]) // GRU_STEP_SEC)
+        steps = int((now - b["start"]) // step_sec(node_id))
         # A node that was silent for several windows: carry its last mean forward (at most one full sequence).
         node_sequence_buffers[node_id].extend(dict(row) for _ in range(min(steps, 10)))
         del node_sequence_buffers[node_id][:-20]
@@ -555,12 +609,35 @@ _forecast_cache = {}
 def all_forecasts():
     return {nid: run_gru_forecast(nid) for nid in ("FLD1", "SLD2", "FIR3", "POL4")}
 
+def danger_index(node_id):
+    """Today's landslide (SLD2) or fire (FIR3) danger, 0-100: where today's model chance falls among all the days
+    the model was trained on. None without a model or live weather, with a gap in the feed, or (fire) off-season."""
+    w = live_weather.get(node_id)
+    if node_id not in danger_models or not w:
+        return None
+    model, meta = danger_models[node_id]
+    d = {k: v[-32:] for k, v in w["daily"].items()}
+    if len(d["time"]) < 32 or any(x is None for k, v in d.items() if k != "time" for x in v):
+        return None  # show no index rather than a wrong one
+    if node_id == "SLD2":
+        x = landslide_features(d["precipitation_sum"], d["soil_moisture_0_to_7cm_mean"],
+                               d["soil_moisture_7_to_28cm_mean"], d["soil_moisture_28_to_100cm_mean"])
+    else:
+        today = date.fromisoformat(d["time"][-1])
+        if not 2 <= today.month <= 6:
+            return None  # the fire model only knows the February-June fire season
+        x = fire_features(today, d["temperature_2m_max"], d["relative_humidity_2m_min"], d["wind_speed_10m_max"],
+                          d["vapour_pressure_deficit_max"], d["precipitation_sum"], d["soil_moisture_0_to_7cm_mean"])
+    p = model.predict_proba([x])[0, 1]
+    return int(np.clip(np.searchsorted(meta["danger_quantiles"], p, side="right") - 1, 0, 100))
+
 def run_gru_forecast(node_id):
     """
     Executes PyTorch GRU multi-step future forecasting on NVIDIA Jetson Orin Nano.
-    Takes sliding sequence window (10 observations) and projects:
-    - 5 future timesteps (+10m, +20m, +30m, +40m, +50m)
-    - Future disaster breach probability P(Hazardous at t+30m)
+    Takes a sliding window of 10 steps and projects:
+    - 5 future steps (10 min each; 15 min = +75 min for the flood GRU trained on real CWC river gauges)
+    - a risk: FLD1 the chance of a rapid rise, SLD2 / FIR3 today's landslide / fire danger from live weather
+      (real-data models), otherwise the GRU's P(Hazardous at t+30m)
     - Early Warning Lead Time (mins before threshold breach)
     """
     if not HAS_TORCH or node_id not in gru_models or node_id not in gru_scalers:
@@ -569,6 +646,8 @@ def run_gru_forecast(node_id):
     scaler = gru_scalers[node_id]
     model = gru_models[node_id]
     features = scaler["features"]
+    step_min = step_sec(node_id) // 60
+    relative = bool(scaler.get("relative"))  # flood GRU from real rivers: levels are changes vs. now
     
     buf = node_sequence_buffers.get(node_id, [])
     if len(buf) < 10:
@@ -576,18 +655,22 @@ def run_gru_forecast(node_id):
         buf = node_sequence_buffers.get(node_id, [])
         
     # The newest row always carries the live reading, so the chart's "now" equals the station's reading.
-    # 9 closed 10-minute steps + the open window ("now", carrying the live reading).
-    recent_seq = buf[-9:] + [{**buf[-1], **node_states[node_id]["sensors"]}]
-    cache_key = json.dumps(recent_seq, sort_keys=True, default=str)
+    # 9 closed steps + the open window ("now", carrying the live reading).
+    # Rain: the last step's own (a drill's storm included), else live weather. Packets never carry rain_1h_mm,
+    # so real data rolls drill rows out of the buffer on its own.
+    recent_seq = buf[-9:] + [{**weather_inputs(node_id), **buf[-1], **node_states[node_id]["sensors"]}]
+    weather_at = live_weather.get(node_id, {}).get("fetched")
+    cache_key = json.dumps([recent_seq, weather_at], sort_keys=True, default=str)
     cached = _forecast_cache.get(node_id)
     if cached and cached[0] == cache_key:
         return cached[1]  # inputs unchanged since the last poll: skip inference
+    d_now = float(recent_seq[-1].get("Water_Distance_m", 0.0))
     norm_rows = []
     for row in recent_seq:
         vec = []
         for f in features:
-            if node_id == "FLD1" and f == "River_Water_Level_m" and "Water_Distance_m" in row:
-                val = flood_level(row["Water_Distance_m"])
+            if relative and f == "dlevel_m":
+                val = d_now - float(row.get("Water_Distance_m", d_now))  # level vs. now (the sensor looks DOWN)
             else:
                 val = float(row.get(f, scaler["min"][f]))
             min_v = float(scaler["min"][f])
@@ -604,10 +687,32 @@ def run_gru_forecast(node_id):
     target_min = float(scaler["target_min"])
     target_max = float(scaler["target_max"])
     denorm_future = pred_reg[0].cpu().numpy() * (target_max - target_min) + target_min
-    if node_id == "FLD1":
-        denorm_future = [flood_distance(v) for v in denorm_future]
+    if relative:
+        denorm_future = [d_now - v for v in denorm_future]  # a rise of v metres = v metres less distance
     future_vals = [round(float(v), 2) for v in denorm_future]
-    risk_pct = round(float(pred_risk[0][0]) * 100, 1)
+    horizon = len(future_vals) * step_min
+
+    p = float(pred_risk[0][0])
+    if relative and scaler.get("rise_calibration"):  # the raw head overstates the chance (re-weighted training)
+        a, b = scaler["rise_calibration"]
+        p = float(1.0 / (1.0 + np.exp(-(a * np.log(max(p, 1e-6) / max(1.0 - p, 1e-6)) + b))))
+    risk_pct = round(p * 100, 1)
+    risk_text = "<0.1%" if 0 < risk_pct < 0.1 else f"{risk_pct:.1f}%" if risk_pct < 10 else f"{risk_pct:.0f}%"
+    if relative:
+        risk_label = "Rapid-rise chance"
+        risk_tip = (f"Chance the river rises {scaler['rapid_rise_m']} m or more within {horizon} min "
+                    "(GRU trained on CWC river gauges in Uttarakhand)"
+                    + ("" if "rain_1h_mm" in recent_seq[-1] else "; live rain unavailable, so it assumes no rain"))
+    else:
+        risk_label, risk_tip = "Breach risk", "GRU probability of a hazardous state 30 min ahead"
+    idx = danger_index(node_id)
+    if idx is not None:
+        kind = "landslide" if node_id == "SLD2" else "fire"
+        top = 100 - danger_models[node_id][1]["warning_index"]
+        risk_pct, risk_text, risk_label = idx, f"{idx} / 100", f"{kind.capitalize()} danger today"
+        risk_tip = (f"How today's weather here ranks against Uttarakhand {kind}-season days, 0-100: "
+                    f"{100 - top}+ is the riskiest {top}% of days. Model trained on NASA {kind} records; "
+                    f"live weather {weather_at} IST.")
     
     target_name, unit = {"FLD1": ("Distance to water", "m"), "SLD2": ("Slope Incline Angle", "°"),
                          "FIR3": ("Combustion Gas Density", "ppb"), "POL4": ("PM2.5 Particulate Dust", "µg/m³")}[node_id]
@@ -617,20 +722,20 @@ def run_gru_forecast(node_id):
     warn_step = next((i for i, v in enumerate(future_vals) if past(v, warn_th)), None)
     
     if crit_step is not None:
-        lead_time_min = (crit_step + 1) * 10
+        lead_time_min = (crit_step + 1) * step_min
         threat_level = "CRITICAL"
         lead_time_label = f"BREACH PREDICTED IN {lead_time_min} MINS"
     elif warn_step is not None:
-        lead_time_min = (warn_step + 1) * 10
+        lead_time_min = (warn_step + 1) * step_min
         threat_level = "WARNING"
         lead_time_label = f"SURGE PROJECTED IN {lead_time_min} MINS"
     else:
         lead_time_min = None
         threat_level = "SAFE"
-        lead_time_label = "NORMAL (50+ MIN HORIZON SAFE)"
+        lead_time_label = f"NORMAL ({horizon}+ MIN HORIZON SAFE)"
         
     steps_data = [
-        {"step": f"+{(i+1)*10}m", "time_min": (i+1)*10, "predicted_value": future_vals[i]}
+        {"step": f"+{(i+1)*step_min}m", "time_min": (i+1)*step_min, "predicted_value": future_vals[i]}
         for i in range(len(future_vals))
     ]
     
@@ -655,8 +760,11 @@ def run_gru_forecast(node_id):
         "history_values": history_vals,
         "current_value": history_vals[-1] if history_vals else 0,
         "future_steps": steps_data,
-        "forecast_horizon_min": 50,
+        "forecast_horizon_min": horizon,
         "risk_probability_pct": risk_pct,
+        "risk_text": risk_text,
+        "risk_label": risk_label,
+        "risk_tip": risk_tip,
         "threat_level": threat_level,
         "lead_time_minutes": lead_time_min,
         "lead_time_label": lead_time_label,
@@ -807,9 +915,9 @@ def ingest_telemetry():
             node["sensors"]["pm25"] = round(raw_pm, 1)
             node["sensors"]["pm10"] = round(raw_pm * 2.2, 1)
 
-    # Average into the current 10-minute GRU step
+    # Average into the current GRU step (FLD1 also carries the live rain its GRU was trained with)
     if node_id in node_sequence_buffers:
-        add_to_gru_step(node_id, node["sensors"], node["last_seen"])
+        add_to_gru_step(node_id, {**node["sensors"], **weather_inputs(node_id)}, node["last_seen"])
 
     # Run AI inference:
     # 1. Random Forest Tripwire
@@ -1059,6 +1167,8 @@ def simulate_scenario(scenario):
                 "Water_Distance_m": round(5.8 - 0.43 * i, 2),
                 "Rainfall_mm": round(45.0 + 24.5 * i, 1),
                 "Rainfall_Intensity_mm_hr": round(6.0 + 4.8 * i, 1),
+                "rain_1h_mm": round(6.0 + 4.8 * i, 1),  # the flood GRU's rain inputs (live weather outside drills)
+                "rain_24h_mm": round(45.0 + 24.5 * i, 1),
                 "Atmospheric_Pressure_hPa": round(1005.0 - 2.7 * i, 1),
                 "Temperature_C": round(30.0 - 1.3 * i, 1),
                 "Relative_Humidity_pct": round(75.0 + 2.2 * i, 1)
@@ -1338,5 +1448,6 @@ if __name__ == "__main__":
     print(f"  -> Web Dashboard URL: http://localhost:{port}")
     print(f"  -> LoRa Receiver API: http://localhost:{port}/api/nodes")
     print("=======================================================\n")
+    threading.Thread(target=weather_loop, daemon=True).start()
     app.run(host=host, port=port, debug=debug, use_reloader=False, threaded=True)
 

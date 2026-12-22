@@ -31,6 +31,13 @@ files_to_sync = [
     ("web/templates/dashboard.html", f"{REMOTE_DIR}/web/templates/dashboard.html"),
     ("web/templates/hardware.html", f"{REMOTE_DIR}/web/templates/hardware.html"),
     ("jetson/alerts/buzzer_strobe.py", f"{REMOTE_DIR}/jetson/alerts/buzzer_strobe.py"),
+    # Real-data models (ai/train_*_real.py) and what the server needs to run them; the training data stays on the Mac
+    ("ai/real_features.py", f"{REMOTE_DIR}/ai/real_features.py"),
+    *[(f"models/{n}", f"{REMOTE_DIR}/models/{n}") for n in (
+        "flood_gru.pth", "flood_gru_scaler.json", "landslide_rain_model.joblib", "landslide_rain_model.json",
+        "fire_danger_model.joblib", "fire_danger_model.json")],
+    *[(f"web/templates/{n}", f"{REMOTE_DIR}/web/templates/{n}") for n in (
+        "base.html", "analytics.html", "monitoring.html", "map3d.html", "alerts.html", "about.html")],
 ]
 
 for local_path, remote_path in files_to_sync:
