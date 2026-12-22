@@ -9,3 +9,4 @@ voicetest/
 */voice/
 *.log
 __pycache__/
+*.storyboard*.png

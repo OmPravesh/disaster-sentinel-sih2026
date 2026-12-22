@@ -17,7 +17,12 @@ SR = 24000
 pipe = KPipeline(lang_code="a")
 
 # words Kokoro mispronounces → Kokoro phonemes (inline "[word](/phonemes/)" markup keeps one token per word)
-PRON = {"Kumaon": "kʊmˈWn", "Uttarakhand": "ʊtəɹˈɑkʌnd", "Almora": "ɑlmˈɔɹə", "Himalayas": "hˌɪməlˈAəz"}
+PRON = {"Kumaon": "kʊmˈWn", "Uttarakhand": "ʊtəɹˈɑkʌnd", "Almora": "ɑlmˈɔɹə", "Himalayas": "hˌɪməlˈAəz",
+        # real-data series: instruments, scientists and gauge towns
+        "VIIRS": "vˈɪɹz", "TIROS": "tˈIɹOs", "Wien": "vˈin", "MODIS": "mˈOdɪs", "FIRMS": "fˈɜɹmz",
+        "Chamoli": "ʧˈʌmOli", "Rudraprayag": "ɹˌʊdɹəpɹəjˈɑɡ", "Karnaprayag": "kˌɑɹnəpɹəjˈɑɡ", "Lambagarh": "lˈʌmbəɡɑɹ",
+        "Koteshwar": "kOtˈɛʃwəɹ", "Ukhimath": "ˈʊkimˌʌt", "Rishikesh": "ɹˈɪʃikˌAʃ", "Mandakini": "mʌndˈɑkini",
+        "Bhagirathi": "bʌɡiɹˈʌti", "Kedarnath": "kˈAdəɹnɑt", "Garhwal": "ɡˈʌɹwɑl", "Nainital": "nˌInitˈɑl"}
 
 
 def with_pron(text):

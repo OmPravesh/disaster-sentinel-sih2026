@@ -439,7 +439,7 @@ The dashboard screenshots in `software/shots/` were captured from the real app, 
 - 3D + maths visualisation; 16:9 1080p; same voice (`am_michael`) and same look in every episode.
 - Narration synced to animation word by word; clear pronunciation.
 - **All text inside the frame** (margin check must pass).
-- **No real place names** anywhere in videos or screenshots.
+- **No real place names** anywhere in videos or screenshots. Exception: the real-data series (`data1`–`data4`), which is about real records from real places.
 - Follow "the same flow as Part 1" for new episodes (cold open → map → concepts → decide → summary).
 - For big topics, ask questions first, then split into parts (~12–15 min each).
 - Use real screenshots of the dashboard when showing software.
