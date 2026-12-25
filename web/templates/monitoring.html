@@ -41,6 +41,7 @@
   // Secondary sensors: the node's own unit list, minus the primary reading.
   function sensorTiles(v) {
     const n = v.node; if (!n) return '';
+    if (!v.everSeen && !v.drill) return '';
     return Object.keys(n.units || {}).filter(k => k !== v.m.key).map(k => {
       let val = parseFloat(n.sensors[k]), unit = n.units[k];
       if (unit === 'fraction') { val *= 100; unit = '%'; }
@@ -55,7 +56,7 @@
     const fc = v.breach
       ? `<span class="chip ${v.breach.level === 'crit' ? 'chip-crit' : 'chip-warn'} tnum">breach in ${v.breach.min} min</span>`
       : `<span class="tnum" style="color:var(--ink-2)">${v.end != null ? `${fmtNum(v.end, v.m.dp)} ${esc(v.m.unit)}` : '—'}</span>`;
-    const link = v.live
+    const link = v.drill ? '<span class="chip chip-quiet">Drill</span>' : v.live
       ? `<span class="tnum">${ago(v.lastAgo)} ago · ${v.rssi} dBm · ${v.battery}%</span>`
       : `<span style="color:var(--warn-ink)"><i class="fa-solid fa-signal text-[11px] mr-1"></i>No signal · ${v.lastAgo != null ? `last ${ago(v.lastAgo)} ago` : 'never seen'}</span>`;
     return `<article id="${v.m.anchor}" class="card p-5 space-y-5 srow-card ${v.state === 'crit' ? 'is-crit' : v.state === 'warn' ? 'is-warn' : ''}">
@@ -86,6 +87,7 @@
         <div class="stat"><span>Limits</span><span class="tnum">${v.m.lower ? 'under ' : ''}${fmtNum(v.warn, 1)} · ${fmtNum(v.crit, 1)} ${esc(v.m.unit)}</span></div>
       </div>
 
+      <p class="text-xs" style="color:var(--muted)">${esc(v.forecastNote)}</p>
       <details data-station="${v.id}" ${expanded.has(v.id) ? 'open' : ''} style="border-top:1px solid var(--line)">
         <summary>Sensor readings &amp; hardware</summary>
         <div class="tiles">${sensorTiles(v)}</div>

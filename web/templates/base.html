@@ -921,7 +921,12 @@
         const warn = fc && fc.thresholds ? fc.thresholds.warning : m.warn;
         const crit = fc && fc.thresholds ? fc.thresholds.critical : m.crit;
         const past = (v, th) => m.lower ? v <= th : v >= th;
-        const value = node ? parseFloat(node.sensors[m.key]) : NaN;
+        const drill = fc?.forecast_state === 'drill';
+        const value = node && (drill || node.last_seen_ago != null) ? parseFloat(node.sensors[m.key]) : NaN;
+        const forecastNote = drill ? 'Simulation · drill readings and projections'
+          : !fc?.success ? fc?.error || 'Forecast unavailable'
+          : fc.rain_available === false ? 'Station data · missing rainfall inputs treated as zero'
+          : 'Station data';
         const steps = fc && fc.success ? fc.future_steps.map(s => s.predicted_value) : [];
         const end = steps.length ? steps[steps.length - 1] : null;
         const worst = steps.length ? (m.lower ? Math.min(...steps) : Math.max(...steps)) : null;
@@ -930,13 +935,13 @@
         else if ((node && node.status === 'Warning') || past(value, warn)) state = 'warn';
         const breach = fc && fc.success && fc.lead_time_minutes
           ? { level: fc.threat_level === 'CRITICAL' ? 'crit' : 'warn', min: fc.lead_time_minutes } : null;
-        return { id, m, node, fc, warn, crit, value, steps, end, worst, state, breach,
+        return { id, m, node, fc, warn, crit, value, steps, end, worst, state, breach, drill, forecastNote,
                  live: !!(node && node.connected), everSeen: !!(node && node.last_seen_ago != null),
                  lastAgo: node ? node.last_seen_ago : null, rssi: node ? node.lora_rssi : null,
                  battery: node ? node.battery : null, horizon: fc && fc.success ? fc.forecast_horizon_min : null,
                  // risk text, label and tip come from the server: a % chance for some models, a 0-100 danger for others
-                 risk: fc && fc.success ? fc.risk_text : null, riskLabel: (fc && fc.success && fc.risk_label) || 'Risk',
-                 riskTip: (fc && fc.success && fc.risk_tip) || '' };
+                 risk: fc?.risk_text ?? null, riskLabel: fc?.risk_label || 'Risk',
+                 riskTip: fc?.risk_tip || '' };
       }
       const all = d => Object.keys(SENTINEL_STATIONS).map(id => vm(id, d.nodes[id], d.forecasts[id]));
 
@@ -970,6 +975,7 @@
         <span><i class="mz-crit"></i>Critical</span><span><b class="lg-now"></b>Now</span></span>`;
 
       function chip(v) {
+        if (!v.live && v.state === 'ok') return '<span class="chip chip-quiet">Unknown</span>';
         return v.state === 'crit' ? `<span class="chip chip-crit"><i class="fa-solid fa-caret-up"></i>Critical</span>`
              : v.state === 'warn' ? `<span class="chip chip-warn"><i class="fa-solid fa-caret-up"></i>Warning</span>`
              : `<span class="chip chip-quiet">Normal</span>`;
@@ -983,7 +989,7 @@
         const top = Math.max(v.m.lower ? (v.m.max || v.warn * 1.5) : v.crit * 1.1, ...hist, ...v.steps) * 1.05;
         const line = (label, data, color, extra) => ({ label, data, borderColor: color, borderWidth: 1.2, pointRadius: 0, pointHoverRadius: 0, fill: false, ...extra });
         const data = { labels, datasets: [
-          line('Observed', [...hist, ...v.steps.map(() => null)], accent, { borderWidth: 2, tension: .3, pointHoverRadius: 4, fill: 'origin',
+          line(v.drill ? 'Simulated' : 'Observed', [...hist, ...v.steps.map(() => null)], accent, { borderWidth: 2, tension: .3, pointHoverRadius: 4, fill: 'origin',
             backgroundColor: ctx => { const a = ctx.chart.chartArea; if (!a) return 'transparent';
               const g = ctx.chart.ctx.createLinearGradient(0, a.top, 0, a.bottom); g.addColorStop(0, `rgb(${rgb} / .16)`); g.addColorStop(1, `rgb(${rgb} / 0)`); return g; } }),
           line('Forecast', [...hist.map((x, i) => i === hist.length - 1 ? x : null), ...v.steps], accent, { borderWidth: 2, borderDash: [5, 4], tension: .3, pointHoverRadius: 4 }),
@@ -995,7 +1001,7 @@
           plugins: { legend: { display: false }, tooltip: { backgroundColor: cssVar('--tip'), padding: 10, cornerRadius: 8, displayColors: false,
             titleFont: { size: 11, weight: '400' }, bodyFont: { size: 13, weight: '600' },
             filter: it => it.datasetIndex < 2 && it.raw != null,
-            callbacks: { title: it => { const l = it[0].label; return l === 'Now' ? 'Now' : l ? `${l} min · forecast` : 'Observed'; },
+            callbacks: { title: it => { const l = it[0].label; return l === 'Now' ? 'Now' : l ? `${l} min · forecast` : it[0].dataset.label; },
                          label: it => `${fmtNum(it.raw, dp)} ${unit}` } } },
           scales: { x: { grid: { display: false }, border: { color: grid }, ticks: { color: muted, font: { size: 11 }, autoSkip: false, maxRotation: 0 } },
                     y: { position: 'right', min: 0, suggestedMax: top, grid: { color: grid }, border: { display: false },
@@ -1005,7 +1011,7 @@
         chart.data = data; chart.options = options; chart.update('none'); return chart;
       }
 
-      const legend = `<div class="legend"><span><i style="border-color:var(--accent)"></i>Observed</span>
+      const legend = `<div class="legend"><span><i style="border-color:var(--accent)"></i>History</span>
         <span><i style="border-color:var(--accent);border-top-style:dashed"></i>Forecast</span>
         <span><i style="border-color:var(--limit-low);border-top-style:dashed;border-top-width:1px"></i>Warning</span>
         <span><i style="border-color:var(--limit-high);border-top-style:dashed;border-top-width:1px"></i>Critical</span></div>`;
@@ -1043,7 +1049,7 @@
 
     let lastOkAt = null;
 
-    function setStatusChrome(hub, nodes) {
+    function setStatusChrome(hub, nodes, forecasts) {
       const n = hub.active_alerts_count || 0;
       const pill = document.getElementById('topStatusPill');
       const dot = document.getElementById('topStatusDot');
@@ -1065,10 +1071,13 @@
         if (critical.length) {
           const [id, nd] = critical[0];
           const m = window.SENTINEL_STATIONS[id];
+          const drills = critical.filter(([cid]) => forecasts[cid]?.forecast_state === 'drill').length;
           document.getElementById('emergencyBarTitle').textContent =
-            critical.length > 1 ? `${critical.length} stations critical` : `${m ? m.hazard : id} · ${id}`;
+            drills === critical.length ? `Drill · ${critical.length === 1 ? id : critical.length + ' stations'}`
+            : drills ? `${critical.length - drills} critical · ${drills} drill`
+            : critical.length > 1 ? `${critical.length} stations critical` : `${m ? m.hazard : id} · ${id}`;
           document.getElementById('emergencyBarSubtitle').textContent = critical.length > 1
-            ? critical.map(([cid]) => cid).join(' · ')
+            ? critical.map(([cid]) => forecasts[cid]?.forecast_state === 'drill' ? cid + ' (drill)' : cid).join(' · ')
             : m ? `${m.metric} ${fmtNum(parseFloat(nd.sensors[m.key]), m.dp)} ${m.unit} · limit ${m.lower ? '<' : ''}${fmtNum(m.crit, 0)} ${m.unit}` : '';
         }
       }
@@ -1101,7 +1110,7 @@
         if (!st.success) throw new Error('hub returned an error');
         const { hub, nodes } = st, forecasts = st.forecasts || {}, incidents = st.incidents || [];
 
-        setStatusChrome(hub, nodes);
+        setStatusChrome(hub, nodes, forecasts);
         setUpdated(true);
         syncBrowserSiren(!!hub.buzzer_gpio18);
 

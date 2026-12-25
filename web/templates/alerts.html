@@ -84,7 +84,7 @@
       : `Forecast crosses ${v.breach.level === 'crit' ? 'critical' : 'warning'} limit`;
     return `<div class="arow ${v.state === 'crit' || (v.breach && v.breach.level === 'crit') ? 'is-crit' : 'is-warn'}">
       <span class="s-ico"><i class="fa-solid ${v.m.icon}"></i></span>
-      <div class="min-w-0"><div class="s-name">${v.id} · ${esc(v.m.hazard)}</div><div class="s-sub tnum">${why}</div></div>
+      <div class="min-w-0"><div class="s-name">${v.id} · ${esc(v.m.hazard)}${v.drill ? ' · Drill' : ''}</div><div class="s-sub tnum">${why}</div></div>
       <div class="hidden sm:block">${v.state !== 'ok' ? ui.chip(v) : ''}</div>
       <div class="tnum text-[13px]">${v.breach ? `<span class="chip ${v.breach.level === 'crit' ? 'chip-crit' : 'chip-warn'}">in ${v.breach.min} min</span>` : ''}</div>
       <div class="text-right">${act}</div>

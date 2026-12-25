@@ -360,17 +360,26 @@ While initial bench testing and field qualification were conducted using modular
 
 ## PyTorch GRU AI Prediction Engine
 
-The system includes a lightweight GRU (Gated Recurrent Unit) time-series model running locally on the Jetson:
+The Jetson anomaly engine (`jetson/engine/ai_predictor.py`) and the Flask dashboard run separate GRU models. The Jetson anomaly engine uses the following configuration.
 
 - **Input**: 30-timestep sliding window of sensor anomaly scores.
 - **Output**: Disaster probability forecasts for **T+15**, **T+30**, and **T+60 minutes**.
 - **Auto-Training**: If model weights are missing at startup, the system automatically generates synthetic data and trains the model (~30 seconds) before serving alerts.
 
+### Reading a dashboard forecast
+
+The web hub uses nine completed station intervals and the latest reading. Flood uses 15-minute intervals and projects five steps to +75 minutes. Other stations use 10-minute intervals and project to +50 minutes. The first live forecast takes **135 minutes for flood** or **90 minutes for other stations** with uninterrupted packets. Current sensor limits and the Random Forest checks still run during this period.
+
+- `/api/state` and `/api/forecast/<node_id>` return a `forecast_state` of `waiting`, `warming`, `live`, `stale`, `drill` or `unavailable`. Check each forecast's `success` before using its projected values. An empty forecast has an unknown threat level.
+- A link older than 15 seconds pauses the projection. A gap longer than one model interval restarts history collection. History is in memory and restarts with the hub.
+- Drills show simulated projections. They can still activate connected alarm hardware. Their samples stay out of the live GRU windows and recent station readings.
+- The flood dashboard flags missing rainfall inputs, which the current model treats as zero. Fire and landslide **daily danger** is a weather percentile (`danger_index`), separate from the GRU probability. It can be available while a station is collecting history.
+
 ### Models trained on real Uttarakhand data
 
 Video explanation: [Real-Data Series](#real-data-series-how-the-ai-models-are-trained) (4 parts).
 
-The web hub's flood forecast and its landslide and fire danger come from real records, tested on later years the models never saw. Each one is saved only if it beats a simple rule:
+These results describe the checked-in models. The flood GRU weights were tested on 2026, but the saved probability calibration also used that season. Its ranking score does not establish that the displayed percentages are accurate on new data.
 
 | Station | Model | Trained on | Tested on | Result |
 |---|---|---|---|---|
@@ -390,6 +399,20 @@ python ai/train_fire_real.py
 ```
 
 Data: India-WRIS (Central Water Commission), NASA Global Landslide Catalog, NASA FIRMS, weather data by [Open-Meteo.com](https://open-meteo.com) (ERA5 and ECMWF, CC BY 4.0), Uttarakhand boundary from geoBoundaries (DataMeet, CC BY 2.5 IN).
+
+### Compare flood forecasts without replacing deployed weights
+
+After downloading the CWC data, run the first command to score the saved model. The next two train and evaluate a separate candidate under the ignored `data/` directory.
+
+```bash
+python ai/train_flood_real.py --evaluate-only
+python ai/train_flood_real.py --model-dir data/flood_candidate
+python ai/train_flood_real.py --model-dir data/flood_candidate --evaluate-only
+```
+
+New training runs select epochs on early 2025 and refit through July 2025. August–October 2025 calibrates rapid-rise probabilities, and 2026 measures performance. Windows spanning the calibration boundary are excluded. Compare error by lead time against holding the last level and continuing the last hour's trend. Rapid-rise ranking uses ROC-AUC and average precision. Lower Brier scores indicate smaller probability errors.
+
+Run `python -m unittest tools.test_forecasts` for offline checks with the bundled models. No weather downloads or GPIO are needed.
 
 ---
 

@@ -177,7 +177,7 @@
 
   // ---------- Station board ----------
   function stationRow(v) {
-    const status = !v.live && v.state === 'ok' ? '<span class="chip chip-quiet">Unknown</span>' : ui.chip(v);
+    const status = ui.chip(v);
 
     const valCls = v.state === 'crit' ? 'is-crit' : v.state === 'warn' ? 'is-warn' : (v.everSeen ? '' : 'is-muted');
     const valTip = v.everSeen ? `${v.m.metric}, last packet ${ago(v.lastAgo)} ago` : 'No packet received yet: hub baseline or drill value';
@@ -188,11 +188,12 @@
     } else if (v.end != null) {
       const arrow = v.end > v.value * 1.02 ? 'fa-arrow-trend-up' : v.end < v.value * 0.98 ? 'fa-arrow-trend-down' : 'fa-arrow-right';
       fcst = `<span class="tnum text-[13px]" style="color:var(--ink-2)"><i class="fa-solid ${arrow} text-[11px] mr-1" style="color:var(--muted)"></i>${fmtNum(v.end, v.m.dp)} ${esc(v.m.unit)}</span>`;
-    } else fcst = `<span style="color:var(--muted)">—</span>`;
-    const fcTip = v.steps.length ? `GRU to +${v.horizon} min: ${v.steps.map(x => fmtNum(x, v.m.dp)).join(' · ')} ${v.m.unit}` : 'No forecast';
+    } else fcst = `<span style="color:var(--muted)">${v.fc?.forecast_state === 'warming' ? 'Collecting' : '—'}</span>`;
+    const fcTip = v.steps.length ? `GRU to +${v.horizon} min: ${v.steps.map(x => fmtNum(x, v.m.dp)).join(' · ')} ${v.m.unit}` : v.forecastNote;
 
     let link;
-    if (v.live) link = `<span class="tnum">${ago(v.lastAgo)} ago</span><br><span class="tnum" style="color:var(--muted)">${v.rssi} dBm · ${v.battery}%</span>`;
+    if (v.drill) link = '<span class="chip chip-quiet">Drill</span>';
+    else if (v.live) link = `<span class="tnum">${ago(v.lastAgo)} ago</span><br><span class="tnum" style="color:var(--muted)">${v.rssi} dBm · ${v.battery}%</span>`;
     else link = `<span style="color:var(--muted)"><i class="fa-solid fa-signal mr-1 text-[11px]"></i>No signal</span><br><span class="tnum" style="color:var(--muted)">${v.lastAgo != null ? `last ${ago(v.lastAgo)} ago` : 'never seen'}</span>`;
 
     let act = '';
@@ -251,8 +252,7 @@
     const available = !!v.steps.length;
     document.getElementById('plot').hidden = !available;
     document.getElementById('fcLegend').hidden = !available;
-    const source = v.live ? 'Live' : v.everSeen ? `Last packet ${ago(v.lastAgo)} ago` : 'No packets yet · baseline or drill values';
-    document.getElementById('fcNote').textContent = `${v.m.place} · ${source}${available ? '' : ' · Forecast unavailable'}`;
+    document.getElementById('fcNote').textContent = `${v.m.place} · ${v.forecastNote}`;
     if (!available) { lead.textContent = '—'; return; }
     chart = ui.forecastChart(document.getElementById('forecastChart'), v, chart);
   }

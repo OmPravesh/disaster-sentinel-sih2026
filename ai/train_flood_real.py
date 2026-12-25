@@ -5,12 +5,13 @@ The model sees the last 2.5 h (10 steps of 15 min) and predicts how much the wat
 the next 75 min (5 steps), plus the chance of a rapid rise (RISE_M or more). Levels are used RELATIVE to
 the current level, so the same model works at any river or at the node's own sensor height.
 
-Trained on the 2023-2024 monsoons (2023 was logged in whole metres, so cleaning keeps little of it), epochs
-picked on 2025, then refit on 2023-2025 and tested on the 2026 monsoon, which it never saw. Its job is the warning,
+Trained on the 2023-2024 monsoons, epochs picked on early 2025, then refit through July 2025.
+Late 2025 calibrates rapid-rise probabilities. The 2026 monsoon is for evaluation only. Its job is the warning,
 so it is saved only if it spots rapid rises better than "no change" and "trend of the last hour" and its level
 forecast on moving water is within 5% of the better of the two (15-75 min ahead, persistence is hard to beat).
 Outputs: models/flood_gru.pth, models/flood_gru_scaler.json
 """
+import argparse
 import glob
 import json
 import os
@@ -22,7 +23,7 @@ import torch
 import torch.nn as nn
 from numpy.lib.stride_tricks import sliding_window_view
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import roc_auc_score
+from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_score
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -33,6 +34,7 @@ MODELS = os.path.join(ROOT, "models")
 STEP_MIN, HIST, AHEAD = 15, 10, 5
 RISE_M = 0.5        # a rise of this much within 75 min counts as a rapid rise
 VAL_YEAR, TEST_YEAR = 2025, 2026
+CAL_START = pd.Timestamp(VAL_YEAR, 8, 1)
 FEATURES = ["dlevel_m", "rain_1h_mm", "rain_24h_mm"]
 SCALE = {"dlevel_m": (-2.0, 2.0), "rain_1h_mm": (0.0, 30.0), "rain_24h_mm": (0.0, 200.0)}
 torch.manual_seed(42)
@@ -62,19 +64,21 @@ def clean(s):
 
 def station_windows(code, levels, rain_hourly):
     s = clean(levels.set_index("time").level_m)
-    r = rain_hourly.set_index("time").rain_mm.sort_index()
+    # A missing hour or a seasonal break must invalidate the rolling 24-hour sum.
+    r = rain_hourly.set_index("time").rain_mm.sort_index().asfreq("h")
     # Open-Meteo's hourly value at HH:00 is the rain of the hour before it: use the last finished hour.
     hour = s.index.floor("h")
     r1 = r.reindex(hour).values
     r24 = r.rolling(24, min_periods=24).sum().reindex(hour).values
     lv = s.values
     w = sliding_window_view(np.column_stack([lv, r1, r24]), HIST + AHEAD, axis=0)  # (n, 3, 15)
-    ok = ~np.isnan(w).any(axis=(1, 2))
+    # Future rain is neither an input nor a target. Don't select samples by its availability.
+    ok = np.isfinite(w[:, :, :HIST]).all(axis=(1, 2)) & np.isfinite(w[:, 0, HIST:]).all(axis=1)
     w, t_now = w[ok], s.index[HIST - 1:len(s) - AHEAD][ok]
     now = w[:, 0, HIST - 1:HIST]
     x = np.stack([w[:, 0, :HIST] - now, w[:, 1, :HIST], w[:, 2, :HIST]], axis=2)   # (n, 10, 3)
     y = w[:, 0, HIST:] - now                                                       # (n, 5)
-    return x.astype(np.float32), y.astype(np.float32), np.asarray(t_now.year), np.full(len(x), code)
+    return x.astype(np.float32), y.astype(np.float32), t_now.to_numpy(), np.full(len(x), code)
 
 
 def load():
@@ -92,8 +96,25 @@ def load():
         n = len(parts[-1][0])
         print(f"  {code:14s} {stations.set_index('station_code').station_name[code]:18s} windows {n:7d}  "
               f"rapid rises {int((parts[-1][1].max(1) >= RISE_M).sum()):5d}")
-    x, y, year, code = (np.concatenate(p) for p in zip(*parts))
-    return x, y, year, code, stations
+    x, y, times, code = (np.concatenate(p) for p in zip(*parts))
+    return x, y, times, code, stations
+
+
+def split_windows(times):
+    """Keep entire windows on one side of the cut, including rain lookback and future labels."""
+    times = pd.DatetimeIndex(times)
+    start = times - pd.Timedelta(minutes=(HIST - 1) * STEP_MIN) - pd.Timedelta(hours=24)
+    end = times + pd.Timedelta(minutes=AHEAD * STEP_MIN)
+    train = end.year < VAL_YEAR
+    validation = (start.year == VAL_YEAR) & (end < CAL_START)
+    calibration = (start >= CAL_START) & (end.year == VAL_YEAR)
+    test = (start.year == TEST_YEAR) & (end.year == TEST_YEAR)
+    return train, validation, calibration, test
+
+
+def logits(scores):
+    p = np.clip(scores.astype(float), 1e-6, 1 - 1e-6)
+    return np.log(p / (1 - p))[:, None]
 
 
 def norm(x):
@@ -154,49 +175,92 @@ def report(name, pred, y, risk_score):
     rise = y.max(1) >= RISE_M
     out = {"mae_all_m": [round(float(v), 3) for v in np.abs(pred - y).mean(0)],
            "mae_moving_m": [round(float(v), 3) for v in np.abs(pred - y)[moving].mean(0)],
-           "rapid_rise_auc": round(float(roc_auc_score(rise, risk_score)), 3) if rise.any() else None}
-    print(f"  {name:22s} MAE all {out['mae_all_m']}  moving {out['mae_moving_m']}  rise-AUC {out['rapid_rise_auc']}")
+           "rapid_rise_auc": round(float(roc_auc_score(rise, risk_score)), 3),
+           "rapid_rise_ap": round(float(average_precision_score(rise, risk_score)), 4)}
+    print(f"  {name:22s} MAE all {out['mae_all_m']}  moving {out['mae_moving_m']}  "
+          f"rise-AUC {out['rapid_rise_auc']}  average precision {out['rapid_rise_ap']}")
     return out
 
 
-if __name__ == "__main__":
-    x, y, year, code, stations = load()
-    print(f"windows: {len(x)} | rapid rises (>= {RISE_M} m in 75 min): {int((y.max(1) >= RISE_M).sum())}")
-    tr, va, te = year < VAL_YEAR, year == VAL_YEAR, year == TEST_YEAR
-    print("1) choosing the number of epochs on the 2025 monsoon")
-    _, hist = train(x[tr], y[tr], 25, x[va], y[va])
-    best_ep = int(np.argmin(hist)) + 1
-    print(f"2) refitting on 2023-{VAL_YEAR} for {best_ep} epochs")
-    model, _ = train(x[tr | va], y[tr | va], best_ep)
-
-    print(f"3) testing on the {TEST_YEAR} monsoon (never seen)")
-    xt, yt = x[te], y[te]
+def evaluate(model, xt, yt, calibration):
     slope = (xt[:, -1, 0] - xt[:, -5, 0]) / 4  # metres per step over the last hour
     trend = slope[:, None] * np.arange(1, AHEAD + 1)
     pred, risk = predict(model, xt)
     res = {"no_change": report("no change (persistence)", np.zeros_like(yt), yt, np.zeros(len(yt))),
            "trend": report("trend of last hour", trend, yt, trend.max(1)),
            "gru": report("GRU (real data)", pred, yt, risk)}
+    rise_t = yt.max(1) >= RISE_M
+    a, b = calibration
+    calibrated = 1 / (1 + np.exp(-(a * logits(risk).ravel() + b)))
+    res["gru"]["brier_raw"] = float(brier_score_loss(rise_t, risk))
+    res["gru"]["brier_calibrated"] = float(brier_score_loss(rise_t, calibrated))
+    print("Brier score (lower is better):", res["gru"]["brier_raw"], "after calibration:",
+          res["gru"]["brier_calibrated"])
+    return res
+
+
+def main(evaluate_only=False):
+    x, y, times, code, stations = load()
+    print(f"windows: {len(x)} | rapid rises (>= {RISE_M} m in 75 min): {int((y.max(1) >= RISE_M).sum())}")
+    tr, va, ca, te = split_windows(times)
+    counts = {}
+    for name, mask in zip(("train", "validation", "calibration", "test"), (tr, va, ca, te)):
+        rises = y[mask].max(1) >= RISE_M
+        counts[name] = {"windows": len(rises), "rapid_rises": int(rises.sum())}
+        print(name, counts[name])
+        if (not evaluate_only or name == "test") and (not rises.any() or rises.all()):
+            sys.exit(f"[STOP] {name} needs both rapid rises and non-events; model not saved")
+    if evaluate_only:
+        with open(os.path.join(MODELS, "flood_gru_scaler.json")) as f:
+            meta = json.load(f)
+        if meta.get("features") != FEATURES or not meta.get("rise_calibration"):
+            sys.exit("[STOP] Expected the calibrated CWC flood model")
+        if meta.get("rise_calibration_fit_on") == f"{TEST_YEAR} monsoon":
+            print("Caution: probability calibration used this test season. Brier score is in-sample for calibration.")
+        model = DisasterGRUForecaster(input_dim=len(FEATURES), forecast_steps=AHEAD)
+        model.load_state_dict(torch.load(os.path.join(MODELS, "flood_gru.pth"), map_location="cpu", weights_only=True))
+        evaluate(model, x[te], y[te], meta["rise_calibration"])
+        return
+    print(f"1) choosing epochs on {VAL_YEAR} before {CAL_START.date()}")
+    _, hist = train(x[tr], y[tr], 25, x[va], y[va])
+    best_ep = int(np.argmin(hist)) + 1
+    print(f"2) refitting before {CAL_START.date()} for {best_ep} epochs")
+    model, _ = train(x[tr | va], y[tr | va], best_ep)
+
+    print(f"3) calibrating on the rest of {VAL_YEAR}")
+    _, cal_risk = predict(model, x[ca])
+    cal = LogisticRegression().fit(logits(cal_risk), y[ca].max(1) >= RISE_M)
+    if cal.coef_[0, 0] <= 0:
+        sys.exit("[STOP] calibration would reverse risk ranking; model not saved")
+    print(f"4) testing on the {TEST_YEAR} monsoon")
+    calibration = [float(cal.coef_[0, 0]), float(cal.intercept_[0])]
+    res = evaluate(model, x[te], y[te], calibration)
 
     rise_ok = (res["gru"]["rapid_rise_auc"] or 0) > max(0.5, res["trend"]["rapid_rise_auc"] or 0)
     level_ok = np.mean(res["gru"]["mae_moving_m"]) <= 1.05 * min(np.mean(res["no_change"]["mae_moving_m"]),
                                                                np.mean(res["trend"]["mae_moving_m"]))
     if not (rise_ok and level_ok):
         sys.exit(f"[STOP] rapid-rise warning better: {rise_ok}, level forecast within 5%: {level_ok}; model not saved")
-    # The rise head trained on re-weighted windows, so its raw output overstates the chance. A 1-D logistic fit on
-    # the test monsoon maps it to real frequencies; it is monotonic, so no metric above changes.
-    rise_t = yt.max(1) >= RISE_M
-    z = np.log(np.clip(risk, 1e-6, 1 - 1e-6) / np.clip(1 - risk, 1e-6, 1))[:, None]
-    cal = LogisticRegression().fit(z, rise_t) if rise_t.any() and not rise_t.all() else None
+    os.makedirs(MODELS, exist_ok=True)
     torch.save(model.state_dict(), os.path.join(MODELS, "flood_gru.pth"))
     meta = {"features": FEATURES, "min": {f: SCALE[f][0] for f in FEATURES}, "max": {f: SCALE[f][1] for f in FEATURES},
             "target": "dlevel_m", "target_min": SCALE["dlevel_m"][0], "target_max": SCALE["dlevel_m"][1],
             "relative": True, "step_min": STEP_MIN, "rapid_rise_m": RISE_M, "epochs": best_ep,
-            "rise_calibration": [float(cal.coef_[0, 0]), float(cal.intercept_[0])] if cal else None,
-            "rise_calibration_fit_on": f"{TEST_YEAR} monsoon",
+            "rise_calibration": calibration,
+            "rise_calibration_fit_on": f"Aug-Oct {VAL_YEAR}", "split_counts": counts,
             "test": f"{TEST_YEAR} monsoon", "metrics": res, "windows": int(len(x)),
             "stations": stations[["station_code", "station_name", "state"]].values.tolist(),
             "data": "CWC 15-min river levels from India-WRIS + ERA5 hourly rain via Open-Meteo"}
     with open(os.path.join(MODELS, "flood_gru_scaler.json"), "w") as f:
         json.dump(meta, f, indent=2)
-    print("[SAVED] models/flood_gru.pth + flood_gru_scaler.json")
+    print(f"[SAVED] {MODELS}: flood_gru.pth + flood_gru_scaler.json")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Train or evaluate the CWC flood GRU")
+    parser.add_argument("--data-dir", default=DATA, help="CWC station list, cwc_raw/ and rain/ directory")
+    parser.add_argument("--model-dir", default=MODELS, help="Directory for weights and scaler metadata")
+    parser.add_argument("--evaluate-only", action="store_true", help="Score existing weights without writing files")
+    args = parser.parse_args()
+    DATA, MODELS = args.data_dir, args.model_dir
+    main(args.evaluate_only)
