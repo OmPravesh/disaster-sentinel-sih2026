@@ -9,21 +9,34 @@
 {% block page_title %}Hub &amp; LoRa{% endblock %}
 {% block page_subtitle %}Jetson Orin Nano · SX1278 433 MHz · SIM800L{% endblock %}
 
+{% block extra_head %}
+<style>
+  @media (max-width:700px) {
+    .station-table { min-width:0!important; width:100%; display:block }
+    .station-table thead { position:absolute; clip-path:inset(50%); width:1px; overflow:hidden }
+    .station-table tbody { display:block }
+    .station-table tr { display:grid; grid-template-columns:1fr auto; align-items:center; padding:12px 0; border-top:1px solid var(--line) }
+    .station-table td { padding:5px 0; border:0; white-space:normal }
+    .station-table td:nth-child(2) { grid-column:1/-1; color:var(--muted) }
+    .station-table td:last-child { grid-area:1/2 }
+  }
+</style>
+{% endblock %}
 {% block content %}
-<section class="grid grid-cols-2 lg:grid-cols-4 gap-4" data-live>
-  <div id="kHub" class="card kpi"><div class="kpi-head"><span>Hub</span><span class="kpi-ico"><i class="fa-solid fa-microchip"></i></span></div>
+<section class="card summary-strip" data-live>
+  <div id="kHub" class="kpi"><div class="kpi-head"><span>Hub</span><span class="kpi-ico"><i class="fa-solid fa-microchip"></i></span></div>
     <div id="kHubVal" class="kpi-val">—</div><div id="kHubFoot" class="kpi-foot"></div></div>
-  <div id="kLive" class="card kpi"><div class="kpi-head"><span>Stations live</span><span class="kpi-ico"><i class="fa-solid fa-tower-broadcast"></i></span></div>
+  <div id="kLive" class="kpi"><div class="kpi-head"><span>Stations live</span><span class="kpi-ico"><i class="fa-solid fa-tower-broadcast"></i></span></div>
     <div id="kLiveVal" class="kpi-val tnum">—</div><div id="kLiveFoot" class="kpi-foot tnum"></div></div>
-  <div id="kLora" class="card kpi"><div class="kpi-head"><span>LoRa radio</span><span class="kpi-ico"><i class="fa-solid fa-wifi"></i></span></div>
+  <div id="kLora" class="kpi"><div class="kpi-head"><span>LoRa radio</span><span class="kpi-ico"><i class="fa-solid fa-wifi"></i></span></div>
     <div id="kLoraVal" class="kpi-val">—</div><div id="kLoraFoot" class="kpi-foot">433 MHz · SF7 · BW 125 kHz</div></div>
-  <div id="kGsm" class="card kpi"><div class="kpi-head"><span>GSM backup</span><span class="kpi-ico"><i class="fa-solid fa-sim-card"></i></span></div>
+  <div id="kGsm" class="kpi"><div class="kpi-head"><span>GSM backup</span><span class="kpi-ico"><i class="fa-solid fa-sim-card"></i></span></div>
     <div id="kGsmVal" class="kpi-val">—</div><div id="kGsmFoot" class="kpi-foot"></div></div>
 </section>
 
 <section class="card p-5" data-live>
   <h2 class="text-[15px] font-semibold mb-3">Stations</h2>
-  <div class="overflow-x-auto"><table class="data-table min-w-[720px]">
+  <div class="overflow-x-auto"><table class="data-table station-table min-w-[720px]">
     <thead><tr><th>Station</th><th>Sensors</th><th>Link</th><th class="num">RSSI</th><th class="w-[160px]">Battery</th><th></th></tr></thead>
     <tbody id="nodeRows"></tbody>
   </table></div>
@@ -38,7 +51,7 @@
     <div class="flex items-center justify-between gap-3 pt-3" style="border-top:1px solid var(--line)">
       <div><div class="text-[14px] font-medium">Strobe relay logic</div>
         <div id="polarity" class="text-[12px]" style="color:var(--muted)">—</div></div>
-      <button onclick="flipPolarity()" class="btn btn-line" data-tip="For relay boards that switch ON when the pin is LOW">Switch</button>
+      <button onclick="flipPolarity()" class="btn btn-line" data-tip="For relay boards that switch ON when the pin is LOW">Change polarity</button>
     </div>
   </div>
 
@@ -51,6 +64,8 @@
   </div>
 </section>
 
+<details class="card reference">
+  <summary>Wiring, pin assignments and LoRa packet</summary>
 <section class="card p-5 space-y-4">
   <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
     <h2 class="text-[15px] font-semibold">Wiring reference</h2>
@@ -81,6 +96,7 @@
     <table class="data-table"><thead><tr><th>Bytes</th><th>Field</th><th>Type</th></tr></thead><tbody id="pktRows"></tbody></table>
   </div>
 </section>
+</details>
 {% endblock %}
 
 {% block scripts %}

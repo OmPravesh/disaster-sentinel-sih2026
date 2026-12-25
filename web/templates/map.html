@@ -6,10 +6,25 @@
 {% block page_subtitle %}Uttarakhand · 4 stations · live status{% endblock %}
 
 {% block content %}
+<style>
+  .station-map .card-base { border-radius:16px }
+  .station-map .station-links button { min-height:36px }
+  .station-map .station-links > span { width:100%; color:var(--muted) }
+  .station-map .map-options { max-width:calc(100% - 66px); background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:14px; overflow:auto }
+  .station-map .map-options summary { cursor:pointer; font-size:12px; font-weight:600; padding:10px 14px }
+  .station-map .map-options div { background:var(--card); border:none; box-shadow:none; flex-wrap:wrap }
+  .station-map .map-options button { min-height:34px }
+  .station-map .map-readout { position:static; box-shadow:none; gap:8px; border:0; background:var(--soft); color:var(--ink-2) }
+  @media(max-width:640px) {
+    .station-map .station-links button { white-space:normal; flex:1 1 42%; justify-content:center }
+    .station-map .map-frame { height:clamp(330px,54svh,510px) }
+    .station-map .card-base { padding:12px }
+  }
+</style>
 <!-- Leaflet CSS -->
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
 
-<div class="space-y-6 pb-12">
+<div class="space-y-4 pb-12 station-map">
 
   <!-- ========================================================================= -->
   <!-- 1. PAGE HEADER: CLEAN & SIMPLE -->
@@ -20,13 +35,13 @@
       <!-- Filter Tabs -->
       <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-medium">
         <button onclick="filterMapLayer('all')" id="layerAll" class="px-3 py-1.5 rounded-lg bg-white text-slate-900 font-semibold shadow-sm transition">
-          All Nodes (4)
+          All
         </button>
         <button onclick="filterMapLayer('risk')" id="layerRisk" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-rose-700 transition">
-          Danger Areas
+          Alerts
         </button>
         <button onclick="filterMapLayer('safe')" id="layerSafe" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-emerald-700 transition">
-          Safe Areas
+          Normal
         </button>
       </div>
 
@@ -45,7 +60,7 @@
       <!-- Center Map Button -->
       <button onclick="centerMapDefault()" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 transition shadow-sm">
         <i class="fa-solid fa-crosshairs text-blue-600 text-xs"></i>
-        <span>Center View</span>
+        <span>Fit stations</span>
       </button>
     </div>
   </div>
@@ -56,17 +71,17 @@
   <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
     <!-- Left: Main GIS Map Canvas (THE HERO, 8 Cols) -->
-    <div class="lg:col-span-8 card-base p-4 sm:p-5 bg-white border border-slate-border rounded-lg shadow-sm flex flex-col space-y-3">
+    <div class="min-w-0 lg:col-span-8 card-base p-4 sm:p-5 bg-white border border-slate-border rounded-lg shadow-sm flex flex-col space-y-3">
       
 
 
       <!-- Real Interactive Leaflet GIS Map Container -->
-      <div class="relative w-full h-[540px] rounded-xl border border-slate-200 overflow-hidden shadow-inner bg-[#F1F5F9]">
+      <div class="map-frame relative w-full h-[540px] rounded-xl border border-slate-200 overflow-hidden shadow-inner bg-[#F1F5F9]">
         <div id="uttarakhandMap" class="w-full h-full z-0"></div>
 
         <!-- Floating Controls: Map Style Selector & Recenter (Top Right) -->
-        <div class="absolute top-3 right-3 flex flex-wrap items-center gap-1.5 z-[1000] pointer-events-auto">
-          
+        <details class="map-options absolute top-3 right-3 shadow-md z-10">
+          <summary>Map layers</summary>
           <!-- Map Style Switcher Dropdown -->
           <div class="bg-white/95 backdrop-blur rounded-xl border border-slate-200 shadow-md p-1 flex items-center gap-1 text-[11px] font-medium">
             <button onclick="switchBaseMap('osm')" id="btnStyleOsm" class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 font-bold transition">
@@ -81,35 +96,29 @@
             <button onclick="switchBaseMap('hot')" id="btnStyleHot" class="px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition">
               Disaster
             </button>
-            <button onclick="openApiKeyModal()" class="px-2 py-1 rounded-lg text-amber-600 hover:bg-amber-50 transition ml-0.5" title="Custom Carto/Mapbox API Key">
-              <i class="fa-solid fa-key text-[10px]"></i>
-            </button>
-          </div>
-
-          <!-- Recenter Button -->
-          <button onclick="centerMapDefault()" title="Reset view to full Uttarakhand state" class="bg-white/95 hover:bg-slate-50 text-slate-700 px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold shadow-md flex items-center gap-1.5 transition">
-            <i class="fa-solid fa-crosshairs text-blue-600"></i>
-            <span class="hidden sm:inline">Full View</span>
-          </button>
-        </div>
+            </div>
+        </details>
 
         <!-- Clean Map Legend Overlay (Bottom Left) -->
-        <div class="absolute bottom-3 left-3 bg-white/95 backdrop-blur px-3 py-2 rounded-xl border border-slate-200 text-[11px] text-slate-600 flex flex-wrap items-center gap-3 shadow-md z-[1000] pointer-events-auto">
+
+      </div>
+
+      <div class="map-readout bg-white/95 backdrop-blur px-3 py-2 rounded-xl border border-slate-200 text-[11px] text-slate-600 flex flex-wrap items-center gap-3 shadow-md  pointer-events-auto">
           <span class="flex items-center gap-1.5 font-medium">
-            <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> Active Danger Zone
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> Critical
           </span>
           <span class="flex items-center gap-1.5 font-medium">
-            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Safe Monitoring Radius
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Normal
           </span>
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-600"></span>Warning</span>
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>No signal</span>
           <span class="flex items-center gap-1.5 border-l border-slate-200 pl-2 text-slate-500 hidden sm:flex">
             <span id="activeMapStyleLabel" class="font-mono text-[10px] text-blue-600 font-semibold">OSM Standard (No Watermark)</span>
           </span>
         </div>
-      </div>
-
       <!-- Quick Location Selector Bar (Uttarakhand Locations) -->
-      <div class="flex items-center gap-2 pt-1 text-xs overflow-x-auto no-scrollbar">
-        <span class="text-slate-500 text-[11px] font-medium mr-1 whitespace-nowrap">Focus Node:</span>
+      <div class="flex items-center gap-2 pt-1 text-xs flex-wrap station-links">
+        <span class="text-slate-500 text-[11px] font-medium mr-1 whitespace-nowrap">Focus station</span>
         <button onclick="inspectLocation('flood')" id="locBtnFlood" class="px-3 py-1.5 rounded-xl bg-blue-50 text-blue-700 font-semibold border border-blue-200 shadow-sm transition whitespace-nowrap flex items-center gap-1.5">
           <i class="fa-solid fa-water text-xs"></i>
           <span>Rishikesh (Flood)</span>
@@ -131,9 +140,9 @@
     </div>
 
     <!-- Right: Location & Risk Inspector (4 Cols, Focused & Progressive) -->
-    <div class="lg:col-span-4 card-base p-5 sm:p-6 bg-white border border-slate-border rounded-lg shadow-sm flex flex-col justify-between space-y-5">
+    <div class="min-w-0 lg:col-span-4 card-base p-5 sm:p-6 bg-white border border-slate-border rounded-lg shadow-sm flex flex-col justify-between space-y-5">
       <div class="space-y-4">
-        
+
         <!-- Inspector Header -->
         <div class="flex items-center justify-between border-b border-slate-100 pb-3">
           <div class="flex items-center gap-2.5">
@@ -145,9 +154,7 @@
               <span id="inspectorDistrict" class="text-[11px] text-slate-400 block">Dehradun / Tehri Garhwal</span>
             </div>
           </div>
-          <span id="inspectorStatusBadge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase">
-            Safe
-          </span>
+          <span id="inspectorStatusBadge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase">Waiting</span>
         </div>
 
         <!-- Location Title & Subtitle -->
@@ -160,11 +167,11 @@
         <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
           <div class="flex justify-between items-center text-xs">
             <span id="inspectorMetricLabel" class="text-slate-500 font-medium">Distance to water:</span>
-            <span id="inspectorThreshold" class="text-[11px] text-slate-400 font-mono">Normal (&lt; 6.0 m)</span>
+            <span id="inspectorThreshold" class="text-[11px] text-slate-400 font-mono">&mdash;</span>
           </div>
           <div class="flex items-baseline justify-between pt-0.5">
-            <span id="inspectorMetricValue" class="text-3xl font-extrabold text-slate-900 font-mono">2.10 m</span>
-            <span id="inspectorRiskLevel" class="text-xs font-semibold text-emerald-600">LOW RISK</span>
+            <span id="inspectorMetricValue" class="text-3xl font-extrabold text-slate-900 font-mono">&mdash;</span>
+            <span id="inspectorRiskLevel" class="text-xs font-semibold text-emerald-600">&mdash;</span>
           </div>
         </div>
 
@@ -172,11 +179,9 @@
         <div id="inspectorSituationContainer" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 transition">
           <div class="flex items-center gap-1.5 mb-1">
             <span id="inspectorDangerIndicatorDot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
-            <span id="inspectorDangerIndicatorTitle" class="text-xs font-bold text-emerald-700 uppercase">Current Status: Safe</span>
+            <span id="inspectorDangerIndicatorTitle" class="text-xs font-bold text-emerald-700 uppercase">Waiting</span>
           </div>
-          <p id="inspectorSituationNote" class="text-xs text-slate-600 leading-relaxed">
-            Water surface is more than 4.5 m below the sensor.
-          </p>
+          <p id="inspectorSituationNote" class="text-xs text-slate-600 leading-relaxed">Waiting for station data.</p>
         </div>
 
         <!-- Progressive Disclosure Toggle -->
@@ -239,7 +244,7 @@
 <!-- 3. MAP API KEY & PROVIDER CONFIGURATION MODAL -->
 <!-- ========================================================================= -->
 <div id="apiKeyModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[2000] hidden flex items-center justify-center p-4">
-  <div class="bg-white border border-slate-200 rounded-lg max-w-lg w-full p-6 space-y-5 shadow-xl animate-fadeIn">
+  <div class="bg-white border border-slate-200 rounded-lg max-w-lg w-full max-h-[90dvh] overflow-y-auto p-6 space-y-5 shadow-xl animate-fadeIn">
     
     <!-- Modal Header -->
     <div class="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -252,7 +257,7 @@
           <p class="text-xs text-slate-500">Configure map tile servers or enter custom API keys.</p>
         </div>
       </div>
-      <button onclick="closeApiKeyModal()" class="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center text-xs transition">
+      <button onclick="closeApiKeyModal()" aria-label="Close map settings" class="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center text-xs transition">
         <i class="fa-solid fa-xmark text-sm"></i>
       </button>
     </div>
@@ -274,7 +279,7 @@
     <div class="space-y-2 text-xs">
       <label class="font-semibold text-slate-700 block">Select Map Style / Provider:</label>
       <div class="grid grid-cols-2 gap-2">
-        
+
         <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer transition">
           <input type="radio" name="tileProviderChoice" value="osm" checked onchange="handleProviderChoiceChange('osm')" class="text-blue-600">
           <div>
@@ -547,14 +552,14 @@
     map = L.map('uttarakhandMap', {
       center: uttarakhandCenter,
       zoom: 8,
-      minZoom: 7,
+      minZoom: 5,
       maxZoom: 14,
       scrollWheelZoom: true,
       zoomControl: false
     });
 
     // Custom zoom control in bottom right to avoid clutter
-    L.control.zoom({ position: 'topright' }).addTo(map);
+    L.control.zoom({ position: 'topleft' }).addTo(map);
 
     // Initialize Default Clean Base Layer (OSM or saved choice)
     const savedChoice = localStorage.getItem('sentinel_map_provider') || 'osm';
@@ -570,10 +575,10 @@
     ];
 
     L.polygon(uttarakhandBoundary, {
-      color: '#0284C7',
+      color: '#548d7c',
       weight: 2.5,
       dashArray: '5, 5',
-      fillColor: '#0284C7',
+      fillColor: '#548d7c',
       fillOpacity: 0.05
     }).bindTooltip("State of Uttarakhand (India) · Multi-Hazard Surveillance Basin", {
       sticky: true,
@@ -587,8 +592,8 @@
       // Circular safe / danger radius layer
       const circle = L.circle([meta.lat, meta.lng], {
         radius: meta.safeRadiusMeters,
-        color: '#10B981',
-        fillColor: '#10B981',
+        color: '#9cdac3',
+        fillColor: '#9cdac3',
         fillOpacity: 0.08,
         weight: 1.5,
         dashArray: '4, 4'
@@ -597,7 +602,7 @@
 
       // Custom HTML DivIcon
       const marker = L.marker([meta.lat, meta.lng], {
-        icon: createMarkerIcon(locKey, false)
+        title: meta.title, icon: createMarkerIcon(locKey, 'off')
       }).addTo(map);
 
       marker.on('click', () => {
@@ -610,58 +615,40 @@
     updateApiKeyButtonStatus();
   }
 
-  // --- Dynamic Marker Icon Factory (Visual Danger vs Safe Indication) ---
-  function createMarkerIcon(locKey, isHazardous) {
-    const meta = locationDataMeta[locKey];
+  const stationStates = {
+    off: ['No signal', '#475569'], ok: ['Normal', '#047857'],
+    warn: ['Warning', '#92400e'], crit: ['Critical', '#be123c']
+  };
 
-    let iconHtml = '';
-    if (isHazardous) {
-      // High-Visibility Pulsing Crimson Danger Beacon
-      iconHtml = `
-        <div class="relative cursor-pointer group select-none">
-          <div class="absolute -inset-4 rounded-full bg-rose-500/40 animate-ping"></div>
-          <div class="relative w-11 h-11 rounded-lg bg-rose-50 border-2 border-rose-600 shadow-md flex items-center justify-center text-rose-600 transition animate-pulse">
-            <i class="fa-solid ${meta.iconClass} text-base"></i>
-          </div>
-          <div class="absolute top-12 left-1/2 -translate-x-1/2 whitespace-nowrap bg-rose-600 px-2.5 py-0.5 rounded-md border border-rose-700 shadow-lg text-[10px] font-bold text-white flex items-center gap-1">
-            <i class="fa-solid fa-triangle-exclamation text-[9px] animate-bounce"></i>
-            <span>DANGER</span>
-          </div>
-        </div>
-      `;
-    } else {
-      // Emerald Green Safe Baseline Beacon
-      iconHtml = `
-        <div class="relative cursor-pointer group select-none">
-          <div class="absolute -inset-2 rounded-full bg-emerald-400/30 animate-ping"></div>
-          <div class="relative w-10 h-10 rounded-lg bg-white border-2 border-emerald-500 shadow-sm flex items-center justify-center text-emerald-600 transition">
-            <i class="fa-solid ${meta.iconClass} text-sm"></i>
-          </div>
-          <div class="absolute top-11 left-1/2 -translate-x-1/2 whitespace-nowrap bg-white/95 px-2 py-0.5 rounded-md border border-slate-200 shadow-sm text-[10px] font-bold text-slate-800 flex items-center gap-1">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-            <span>${meta.title.split('·')[0].trim()}</span>
-          </div>
-        </div>
-      `;
-    }
+  function stationState(id) {
+    const node = cachedTelemetry?.nodes[id];
+    if (!node?.connected) return 'off';
+    return ui.vm(id, node, cachedTelemetry.forecasts?.[id]).state;
+  }
 
+  function createMarkerIcon(key, state) {
+    const meta = locationDataMeta[key];
+    const [label, color] = stationStates[state];
     return L.divIcon({
-      html: iconHtml,
       className: 'custom-leaflet-marker',
-      iconSize: [44, 44],
-      iconAnchor: [22, 22]
+      iconSize: [40, 40], iconAnchor: [20, 20],
+      html: `<div style="color:white;background:${color}" class="rounded-xl border-2 border-white shadow-md h-full grid place-items-center">
+        <i class="fa-solid ${meta.iconClass} text-base"></i>
+        <span class="absolute top-11 rounded-md px-2 py-1 whitespace-nowrap text-[10px] font-bold" style="background:${color}">${label}</span>
+      </div>`
     });
   }
 
   // --- Inspect Location Handler ---
   function inspectLocation(locKey) {
     activeLocation = locKey;
+    if (map && !map.hasLayer(markers[locKey])) filterMapLayer('all');
     const meta = locationDataMeta[locKey];
 
     // Pan map to location
     if (map) {
       map.flyTo([meta.lat, meta.lng], 10, {
-        duration: 1.0
+        duration: 0.65, animate: !matchMedia('(prefers-reduced-motion: reduce)').matches
       });
     }
 
@@ -702,7 +689,9 @@
 
   function centerMapDefault() {
     if (map) {
-      map.flyTo([30.15, 79.10], 8, { duration: 1.0 });
+      map.fitBounds(Object.values(locationDataMeta).map(m => [m.lat, m.lng]), {
+        padding: [50, 80], maxZoom: 9, animate: false
+      });
     }
   }
 
@@ -728,34 +717,27 @@
   }
 
   function updateMapLayersVisibility() {
-    if (!map || !cachedTelemetry || !cachedTelemetry.nodes) return;
-    const nodes = cachedTelemetry.nodes;
-
-    Object.keys(locationDataMeta).forEach(locKey => {
-      const meta = locationDataMeta[locKey];
-      const node = nodes[meta.nodeId];
-      const isHazardous = node && node.status === 'Hazardous';
-
-      const marker = markers[locKey];
-      const circle = dangerCircles[locKey];
-
-      if (!marker || !circle) return;
-
-      let shouldShow = true;
-      if (currentLayerFilter === 'risk') {
-        shouldShow = isHazardous;
-      } else if (currentLayerFilter === 'safe') {
-        shouldShow = !isHazardous;
+    if (!map) return;
+    let alerts = 0, normal = 0;
+    Object.entries(locationDataMeta).forEach(([key, meta]) => {
+      const state = stationState(meta.nodeId);
+      const alert = state === 'crit' || state === 'warn';
+      if (alert) alerts++;
+      if (state === 'ok') normal++;
+      const visible = currentLayerFilter === 'all' || (currentLayerFilter === 'risk' ? alert : state === 'ok');
+      const marker = markers[key], circle = dangerCircles[key];
+      if (marker.stationState !== state) {
+        marker.stationState = state;
+        marker.setIcon(createMarkerIcon(key, state));
+        const color = stationStates[state][1];
+        circle.setRadius(alert ? meta.dangerRadiusMeters : meta.safeRadiusMeters);
+        circle.setStyle({color, fillColor: color, fillOpacity: alert ? 0.18 : 0.08});
       }
-
-      if (shouldShow) {
-        if (!map.hasLayer(marker)) map.addLayer(marker);
-        if (!map.hasLayer(circle)) map.addLayer(circle);
-      } else {
-        if (map.hasLayer(marker)) map.removeLayer(marker);
-        if (map.hasLayer(circle)) map.removeLayer(circle);
-      }
+      if (visible) marker.addTo(map); else marker.remove();
+      if (visible && state !== 'off') circle.addTo(map); else circle.remove();
     });
+    document.getElementById('layerRisk').textContent = 'Alerts (' + alerts + ')';
+    document.getElementById('layerSafe').textContent = 'Normal (' + normal + ')';
   }
 
   function renderLocationInspector() {
@@ -779,62 +761,30 @@
       const badge = document.getElementById('inspectorStatusBadge');
       const valEl = document.getElementById('inspectorMetricValue');
       const riskEl = document.getElementById('inspectorRiskLevel');
-      const containerEl = document.getElementById('inspectorSituationContainer');
       const dotEl = document.getElementById('inspectorDangerIndicatorDot');
       const titleEl = document.getElementById('inspectorDangerIndicatorTitle');
       const noteEl = document.getElementById('inspectorSituationNote');
       const threshEl = document.getElementById('inspectorThreshold');
 
-      let val = 0;
-      if (activeLocation === 'flood') val = node.sensors.Water_Distance_m;
-      if (activeLocation === 'landslide') val = node.sensors.Slope_Angle;
-      if (activeLocation === 'fire') val = node.sensors['TVOC[ppb]'];
-      if (activeLocation === 'pollution') val = node.sensors.pm25;
-
-      valEl.textContent = `${val} ${meta.unit}`;
-
-      if (node.status === 'Hazardous') {
-        badge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 uppercase';
-        badge.textContent = 'Critical Danger';
-        riskEl.className = 'text-xs font-bold text-rose-600 animate-pulse';
-        riskEl.textContent = 'HIGH RISK';
-        threshEl.textContent = meta.thresholdDanger;
-        threshEl.className = 'text-[11px] text-rose-600 font-mono font-medium';
-
-        containerEl.className = 'p-3.5 rounded-xl bg-rose-50 border border-rose-200 transition';
-        dotEl.className = 'w-2 h-2 rounded-full bg-rose-600 animate-ping';
-        titleEl.className = 'text-xs font-bold text-rose-700 uppercase';
-        titleEl.textContent = 'Danger: Threshold Breached';
-        noteEl.innerHTML = `<strong class="text-rose-700">Critical Threat Alert:</strong> Emergency thresholds breached at ${meta.title}. Multi-hazard perimeter alarm active. Local evacuation and response team dispatch advised.`;
-      } else if (!node.connected) {
-        // No packets: don't claim "Safe" for a station we can't hear
-        const ago = node.last_seen_ago;
-        badge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 uppercase';
-        badge.textContent = 'No signal';
-        riskEl.className = 'text-xs font-semibold text-slate-400';
-        riskEl.textContent = 'UNKNOWN';
-        threshEl.textContent = meta.thresholdSafe;
-        threshEl.className = 'text-[11px] text-slate-400 font-mono';
-        valEl.textContent = ago == null ? '—' : `${val} ${meta.unit}`;
-        containerEl.className = 'p-3.5 rounded-xl bg-amber-50 border border-amber-200 transition';
-        dotEl.className = 'w-2 h-2 rounded-full bg-amber-500';
-        titleEl.className = 'text-xs font-bold text-amber-700 uppercase';
-        titleEl.textContent = 'Status: No signal';
-        noteEl.textContent = ago == null ? `No packets received from ${meta.title} yet.` : `Last packet ${Math.round(ago)} s ago. Reading shown is the last one received.`;
-      } else {
-        badge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase';
-        badge.textContent = 'Safe';
-        riskEl.className = 'text-xs font-semibold text-emerald-600';
-        riskEl.textContent = 'LOW RISK';
-        threshEl.textContent = meta.thresholdSafe;
-        threshEl.className = 'text-[11px] text-slate-400 font-mono';
-
-        containerEl.className = 'p-3.5 rounded-xl bg-slate-50 border border-slate-200 transition';
-        dotEl.className = 'w-2 h-2 rounded-full bg-emerald-500';
-        titleEl.className = 'text-xs font-bold text-emerald-700 uppercase';
-        titleEl.textContent = 'Current Status: Safe';
-        noteEl.textContent = `All sensors in ${meta.title} operating within safe bounds. Zero risk indicators reported.`;
-      }
+      const v = ui.vm(meta.nodeId, node, cachedTelemetry.forecasts?.[meta.nodeId]);
+      const state = stationState(meta.nodeId);
+      const [label, color] = stationStates[state];
+      valEl.textContent = v.everSeen ? fmtNum(v.value, v.m.dp) + ' ' + v.m.unit : '—';
+      document.getElementById('inspectorMetricLabel').textContent = v.m.metric;
+      threshEl.textContent = 'Critical ' + (v.m.lower ? '≤ ' : '≥ ') + fmtNum(v.crit, v.m.dp) + ' ' + v.m.unit;
+      document.getElementById('detThreshold').textContent = threshEl.textContent;
+      badge.textContent = label;
+      badge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full text-white';
+      badge.style.backgroundColor = color;
+      riskEl.className = 'text-xs font-semibold';
+      riskEl.textContent = v.live && v.risk != null ? v.risk + ' ' + v.riskLabel : '';
+      dotEl.className = 'w-2 h-2 rounded-full';
+      dotEl.style.backgroundColor = color;
+      titleEl.className = 'text-xs font-bold';
+      titleEl.textContent = v.live ? 'Station update' : 'No signal';
+      noteEl.textContent = !v.live
+        ? (v.everSeen ? 'Last packet ' + ui.ago(v.lastAgo) + '. Showing last reading.' : 'Waiting for the first packet.')
+        : state === 'ok' ? 'Current reading is within configured limits.' : 'Review the latest readings and active alerts for this station.';
     }
   }
 
@@ -921,70 +871,18 @@
     }
   }
 
-  // --- React to Live Real-Time Telemetry & Simulation Events ---
-  window.addEventListener('sentinel_data', (event) => {
-    cachedTelemetry = event.detail;
-    const { nodes } = event.detail;
-
-    // Ensure Leaflet map is initialized
-    if (!map) {
-      initUttarakhandMap();
-    }
-
-    let dangerCount = 0;
-    const dangerAreas = [];
-
-    // Update each node marker & danger circle dynamically
-    Object.keys(locationDataMeta).forEach(locKey => {
-      const meta = locationDataMeta[locKey];
-      const node = nodes[meta.nodeId];
-      const isHazardous = node && node.status === 'Hazardous';
-
-      if (isHazardous) {
-        dangerCount++;
-        dangerAreas.push(meta.title.split('·')[0].trim());
-      }
-
-      const marker = markers[locKey];
-      const circle = dangerCircles[locKey];
-
-      if (marker) {
-        marker.setIcon(createMarkerIcon(locKey, isHazardous));
-      }
-
-      if (circle) {
-        if (isHazardous) {
-          // Expanding red danger zone
-          circle.setStyle({
-            radius: meta.dangerRadiusMeters,
-            color: '#EF4444',
-            fillColor: '#EF4444',
-            fillOpacity: 0.22,
-            weight: 2.5,
-            dashArray: '6, 6'
-          });
-        } else {
-          // Green safe monitoring zone
-          circle.setStyle({
-            radius: meta.safeRadiusMeters,
-            color: '#10B981',
-            fillColor: '#10B981',
-            fillOpacity: 0.08,
-            weight: 1.5,
-            dashArray: '4, 4'
-          });
-        }
-      }
-    });
-
-    updateMapLayersVisibility();
-    renderLocationInspector();
-  });
-
-  // Initialize Map on DOM Content Loaded
   document.addEventListener('DOMContentLoaded', () => {
-    initUttarakhandMap();
-    renderLocationInspector();
+    if (window.L) {
+      initUttarakhandMap();
+      centerMapDefault();
+    } else {
+      document.getElementById('uttarakhandMap').textContent = 'Map unavailable. Select a station below for readings.';
+    }
+    ui.onData(data => {
+      cachedTelemetry = data;
+      updateMapLayersVisibility();
+      renderLocationInspector();
+    });
   });
 </script>
 
@@ -995,7 +893,7 @@
     border: none;
   }
   .leaflet-container {
-    font-family: 'Inter', Arial, 'Helvetica Neue', sans-serif !important;
+    font-family: Manrope, Arial, sans-serif !important;
   }
   @keyframes fadeIn {
     from { opacity: 0; transform: translateY(-4px); }

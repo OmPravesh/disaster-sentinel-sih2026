@@ -6,6 +6,21 @@
 {% block page_subtitle %}Garhwal &amp; Kumaon elevation · 4 stations{% endblock %}
 
 {% block content %}
+<style>
+  .station-map .card-base { border-radius:16px }
+  .station-map .station-links button { min-height:36px }
+  .station-map .station-links > span { width:100%; color:var(--muted) }
+  .station-map .map-options { max-width:calc(100% - 66px); background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:14px; overflow:auto }
+  .station-map .map-options summary { cursor:pointer; font-size:12px; font-weight:600; padding:10px 14px }
+  .station-map .map-options div { background:var(--card); border:none; box-shadow:none; flex-wrap:wrap }
+  .station-map .map-options button { min-height:34px }
+  .station-map .map-readout { position:static; box-shadow:none; gap:8px; border:0; background:var(--soft); color:var(--ink-2) }
+  @media(max-width:640px) {
+    .station-map .station-links button { white-space:normal; flex:1 1 42%; justify-content:center }
+    .station-map .map-frame { height:clamp(330px,54svh,510px) }
+    .station-map .card-base { padding:12px }
+  }
+</style>
 <!-- MapLibre GL JS (v4.7.1) for WebGL 3D Terrain -->
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -109,7 +124,7 @@
   }
 </style>
 
-<div class="space-y-6 pb-12">
+<div class="space-y-4 pb-12 station-map">
 
   <!-- ========================================================================= -->
   <!-- 1. HEADER: CLEAN CONTROLS & 2D/3D SWITCHER -->
@@ -120,13 +135,13 @@
       <!-- Back to 2D Map -->
       <a href="/map" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 transition shadow-sm" title="Switch to standard 2D flat GIS map">
         <i class="fa-solid fa-map text-blue-600 text-xs"></i>
-        <span>2D Tactical Map</span>
+        <span>2D map</span>
       </a>
 
       <!-- Reset Camera -->
       <button onclick="flyToSector('overview')" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 transition shadow-sm" title="Reset camera to state-wide 3D perspective">
         <i class="fa-solid fa-rotate-left text-indigo-600 text-xs"></i>
-        <span>Reset 3D View</span>
+        <span>Reset view</span>
       </button>
 
       <!-- Fullscreen Toggle -->
@@ -143,18 +158,18 @@
   <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
     <!-- Left: 3D WebGL Canvas (8 Cols) -->
-    <div class="lg:col-span-8 card-base p-4 sm:p-5 bg-white border border-slate-border rounded-lg shadow-sm flex flex-col space-y-3" id="mapCardContainer">
+    <div class="min-w-0 lg:col-span-8 card-base p-4 sm:p-5 bg-white border border-slate-border rounded-lg shadow-sm flex flex-col space-y-3" id="mapCardContainer">
 
 
 
       <!-- 3D Canvas Container -->
-      <div class="relative w-full h-[580px] rounded-xl border border-slate-200 overflow-hidden shadow-inner bg-slate-950" id="canvasWrapper">
+      <div class="map-frame relative w-full h-[580px] rounded-xl border border-slate-200 overflow-hidden shadow-inner bg-slate-950" id="canvasWrapper">
         <!-- WebGL Mount Point -->
         <div id="map3d" class="w-full h-full"></div>
 
         <!-- Floating Top-Right: 3D Texture & Terrain Controls -->
-        <div class="absolute top-3 right-3 flex flex-col items-end gap-2 z-10 pointer-events-auto">
-          <!-- Texture Switcher -->
+        <details class="map-options absolute top-3 right-3 shadow-md z-10">
+          <summary>Terrain settings</summary>
           <div class="bg-white/95 backdrop-blur rounded-xl border border-slate-200 shadow-md p-1 flex items-center gap-1 text-[11px] font-medium">
             <button onclick="switch3DTexture('satellite')" id="btnTexSatellite" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-bold transition">
               <i class="fa-solid fa-earth-americas mr-1 text-[10px]"></i> Satellite
@@ -174,10 +189,13 @@
             <button onclick="setElevationExaggeration(1.6)" id="btnEx16" class="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-700 transition">1.6x</button>
             <button onclick="setElevationExaggeration(2.2)" id="btnEx22" class="px-2 py-0.5 rounded text-[10px] font-medium text-slate-600 hover:bg-slate-100 transition">2.2x</button>
           </div>
-        </div>
-
+        </details>
         <!-- Floating Bottom-Left: Live Camera Telemetry & Navigation Tips -->
-        <div class="absolute bottom-3 left-3 bg-white/95 backdrop-blur px-3 py-2 rounded-xl border border-slate-200 text-[11px] text-slate-600 flex flex-wrap items-center gap-3 shadow-md z-10 pointer-events-auto">
+
+
+      </div>
+
+      <div class="map-readout bg-white/95 backdrop-blur px-3 py-2 rounded-xl border border-slate-200 text-[11px] text-slate-600 flex flex-wrap items-center gap-3 shadow-md z-10 pointer-events-auto">
           <span class="flex items-center gap-1 font-mono text-[10px]">
             <span class="text-slate-400">Pitch:</span> <span id="camPitch" class="font-bold text-indigo-600">62°</span>
           </span>
@@ -194,13 +212,10 @@
             <i class="fa-regular fa-compass mr-0.5 text-indigo-500"></i> Hold <strong>Right-Click</strong> or <strong>Ctrl+Drag</strong> to orbit &amp; tilt in 3D
           </span>
         </div>
-
-      </div>
-
       <!-- Quick Sector Jump Bar (Cinematic 3D Camera Flight) -->
-      <div class="flex items-center gap-2 pt-1 text-xs overflow-x-auto no-scrollbar">
+      <div class="flex items-center gap-2 pt-1 text-xs flex-wrap station-links">
         <span class="text-slate-500 text-[11px] font-medium mr-1 whitespace-nowrap">
-          <i class="fa-solid fa-plane-departure text-indigo-500 mr-1"></i> Fly To Sector:
+          <i class="fa-solid fa-plane-departure text-indigo-500 mr-1"></i> Focus station
         </span>
         <button onclick="flyToSector('overview')" id="flyBtnOverview" class="px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 font-semibold border border-indigo-200 shadow-sm transition whitespace-nowrap flex items-center gap-1.5">
           <i class="fa-solid fa-globe text-xs"></i>
@@ -227,7 +242,7 @@
     </div>
 
     <!-- Right: 3D Sector Inspector & Live Risk Cards (4 Cols) -->
-    <div class="lg:col-span-4 card-base p-5 sm:p-6 bg-white border border-slate-border rounded-lg shadow-sm flex flex-col justify-between space-y-5">
+    <div class="min-w-0 lg:col-span-4 card-base p-5 sm:p-6 bg-white border border-slate-border rounded-lg shadow-sm flex flex-col justify-between space-y-5">
       <div class="space-y-4">
 
         <!-- Inspector Header -->
@@ -241,9 +256,7 @@
               <span id="inspectorDistrict3D" class="text-[11px] text-slate-400 block">Garhwal Mountain Ridge, Chamoli</span>
             </div>
           </div>
-          <span id="inspectorStatusBadge3D" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase">
-            Safe
-          </span>
+          <span id="inspectorStatusBadge3D" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase">Waiting</span>
         </div>
 
         <!-- Location Title -->
@@ -270,11 +283,11 @@
         <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
           <div class="flex justify-between items-center text-xs">
             <span id="metricLabel3D" class="text-slate-500 font-medium">Soil Saturation Index:</span>
-            <span id="metricThreshold3D" class="text-[11px] text-slate-400 font-mono">Critical &gt; 80%</span>
+            <span id="metricThreshold3D" class="text-[11px] text-slate-400 font-mono">&mdash;</span>
           </div>
           <div class="flex items-baseline justify-between pt-0.5">
-            <span id="metricValue3D" class="text-3xl font-extrabold text-slate-900 font-mono">15.0%</span>
-            <span id="metricRiskLevel3D" class="text-xs font-semibold text-emerald-600 uppercase">Optimal Stability</span>
+            <span id="metricValue3D" class="text-3xl font-extrabold text-slate-900 font-mono">&mdash;</span>
+            <span id="metricRiskLevel3D" class="text-xs font-semibold text-emerald-600 uppercase">&mdash;</span>
           </div>
         </div>
 
@@ -284,12 +297,11 @@
             <i class="fa-solid fa-layer-group" style="color:var(--accent)"></i>
             <span>3D Watershed &amp; Runoff Modeling</span>
           </div>
-          <p id="topographicNote3D" class="text-slate-600 text-[11px] leading-relaxed">
-            Himalayan ridgeline telemetry shows nominal pore-water pressure. Zero debris flow hazard projected along Alaknanda river drainage basin.
-          </p>
+          <p id="topographicNote3D" class="text-slate-600 text-[11px] leading-relaxed">Waiting for station data.</p>
         </div>
 
-        <!-- Node GPS & Radio Specs -->
+        <details>
+          <summary class="cursor-pointer text-xs font-semibold py-2">Coordinates, radio &amp; battery</summary>
         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 text-[11px]">
           <div class="flex justify-between text-slate-500">
             <span>Coordinates:</span>
@@ -297,14 +309,14 @@
           </div>
           <div class="flex justify-between text-slate-500">
             <span>LoRa Radio Link:</span>
-            <span id="specsLora3D" class="text-emerald-600 font-medium">433 MHz &middot; RSSI -72 dBm</span>
+            <span id="specsLora3D" class="text-emerald-600 font-medium">&mdash;</span>
           </div>
           <div class="flex justify-between text-slate-500">
             <span>Power State:</span>
-            <span id="specsBattery3D" class="text-slate-800 font-mono">89% Solar LiPo</span>
+            <span id="specsBattery3D" class="text-slate-800 font-mono">&mdash;</span>
           </div>
         </div>
-
+        </details>
       </div>
 
       <!-- Action Button -->
@@ -346,9 +358,8 @@
       battery: "94%",
       link: "/monitoring#flood",
       icon: "fa-water",
-      iconBg: "bg-blue-50",
-      iconColor: "text-blue-600",
-      color: "#2563EB",
+      iconBg: "bg-indigo-50",
+      iconColor: "text-indigo-600",
       camera: { center: [78.2676, 30.0869], zoom: 13.0, pitch: 65, bearing: 40 }
     },
     sld2: {
@@ -372,7 +383,6 @@
       icon: "fa-mountain",
       iconBg: "bg-indigo-50",
       iconColor: "text-indigo-600",
-      color: "#4F46E5",
       camera: { center: [79.2811, 30.3844], zoom: 13.5, pitch: 72, bearing: -25 }
     },
     fir3: {
@@ -394,9 +404,8 @@
       battery: "92%",
       link: "/monitoring#fire",
       icon: "fa-fire",
-      iconBg: "bg-rose-50",
-      iconColor: "text-rose-600",
-      color: "#E11D48",
+      iconBg: "bg-indigo-50",
+      iconColor: "text-indigo-600",
       camera: { center: [79.6800, 29.6200], zoom: 13.0, pitch: 62, bearing: 110 }
     },
     pol4: {
@@ -418,9 +427,8 @@
       battery: "87%",
       link: "/monitoring#pollution",
       icon: "fa-smog",
-      iconBg: "bg-teal-50",
-      iconColor: "text-teal-600",
-      color: "#0D9488",
+      iconBg: "bg-indigo-50",
+      iconColor: "text-indigo-600",
       camera: { center: [77.8700, 30.3400], zoom: 12.8, pitch: 52, bearing: 5 }
     }
   };
@@ -517,7 +525,7 @@
       map3d.on('terrain', updateAllMarkerPositions);
 
       // Select default node and perform initial lock
-      selectNode('fld1');
+      if (activeSectorKey === 'overview') selectNode('sld2');
       updateCameraReadout();
       updateAllMarkerPositions();
     });
@@ -554,14 +562,14 @@
       // 2B. Circular Pin Head with Solid Background & White Icon
       const head = document.createElement('div');
       head.className = 'marker-pin-head';
-      head.style.backgroundColor = node.color;
+      head.style.backgroundColor = 'var(--accent-fill)';
       head.innerHTML = `<i class="fa-solid ${node.icon}"></i>`;
       pinBody.appendChild(head);
 
       // 2C. Downward Pointer / Pin Needle (triangular pointer)
       const point = document.createElement('div');
       point.className = 'marker-pin-point';
-      point.style.borderTopColor = node.color;
+      point.style.borderTopColor = 'var(--accent-fill)';
       pinBody.appendChild(point);
 
       // 2D. Ground Shadow at Contact Point
@@ -582,15 +590,14 @@
             <div style="padding: 12px 14px; background: var(--card); font-size: 11px; color: var(--ink-2);">
               <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
                 <span style="color: var(--muted);">AMSL Altitude:</span>
-                <strong style="color: var(--ink); font-family: monospace;">${node.altitude}</strong>
+                <strong style="color: var(--ink); font-family: inherit;">${node.altitude}</strong>
               </div>
               <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
                 <span style="color: var(--muted);">Terrain Slope:</span>
-                <strong style="color: var(--ink); font-family: monospace;">${node.gradient}</strong>
+                <strong style="color: var(--ink); font-family: inherit;">${node.gradient}</strong>
               </div>
               <div style="border-top: 1px solid var(--line); padding-top: 6px; display: flex; justify-content: space-between; align-items: baseline;">
-                <span style="color: var(--muted);">Reading:</span>
-                <span style="font-size: 13px; font-weight: 800; color: ${node.color}; font-family: monospace;">${node.metricValue}</span>
+                <span>Select a station to see its latest reading.</span>
               </div>
             </div>
           </div>
@@ -734,7 +741,7 @@
 
   // Cinematic 3D Camera Flight to Chosen Sector
   function flyToSector(sectorKey) {
-    if (!map3d) return;
+    if (!map3d) { if (NODES_CONFIG[sectorKey]) selectNode(sectorKey); return; }
 
     // Reset button states
     ['Overview', 'Fld1', 'Sld2', 'Fir3', 'Pol4'].forEach(b => {
@@ -753,8 +760,8 @@
         zoom: OVERVIEW_CAMERA.zoom,
         pitch: OVERVIEW_CAMERA.pitch,
         bearing: OVERVIEW_CAMERA.bearing,
-        duration: 2500,
-        essential: true
+        duration: 900,
+        essential: false
       });
       return;
     }
@@ -772,8 +779,8 @@
       zoom: node.camera.zoom,
       pitch: node.camera.pitch,
       bearing: node.camera.bearing,
-      duration: 2800,
-      essential: true
+      duration: 1100,
+      essential: false
     });
   }
 
@@ -792,14 +799,14 @@
     document.getElementById('metricGradient3D').textContent = node.gradient;
 
     document.getElementById('metricLabel3D').textContent = node.metricLabel;
-    document.getElementById('metricThreshold3D').textContent = node.metricThreshold;
-    document.getElementById('metricValue3D').textContent = node.metricValue;
-    document.getElementById('metricRiskLevel3D').textContent = node.riskLevel;
+    document.getElementById('metricThreshold3D').textContent = '--';
+    document.getElementById('metricValue3D').textContent = '--';
+    document.getElementById('metricRiskLevel3D').textContent = '--';
 
-    document.getElementById('topographicNote3D').textContent = node.topographicNote;
+    document.getElementById('topographicNote3D').textContent = 'Waiting for station data.';
     document.getElementById('specsCoords3D').textContent = `${node.lat.toFixed(4)}° N, ${node.lng.toFixed(4)}° E`;
-    document.getElementById('specsLora3D').textContent = node.lora;
-    document.getElementById('specsBattery3D').textContent = node.battery + ' Solar LiPo';
+    document.getElementById('specsLora3D').textContent = '--';
+    document.getElementById('specsBattery3D').textContent = '--';
 
     document.getElementById('linkMonitoring3D').href = node.link;
 
@@ -830,7 +837,8 @@
     const risk = document.getElementById('metricRiskLevel3D');
     risk.textContent = !v.live ? 'No data' : v.risk != null ? `${v.risk} ${v.riskLabel}` : BADGE3D[st][0];
     risk.className = `text-xs font-semibold uppercase ${st === 'crit' ? 'text-rose-600' : st === 'ok' ? 'text-emerald-600' : 'text-amber-600'}`;
-    if (st !== 'ok') document.getElementById('topographicNote3D').textContent = !v.live
+    if (st === 'ok') document.getElementById('topographicNote3D').textContent = 'Current reading is within configured limits.';
+    else document.getElementById('topographicNote3D').textContent = !v.live
       ? (v.everSeen ? `No packet for ${ui.ago(v.lastAgo)}. Terrain model shown; readings are the last received.` : 'Waiting for the first packet from this station.')
       : 'Reading is past a limit. Check the slope and drainage below this station.';
     const lora = document.getElementById('specsLora3D');
@@ -863,62 +871,14 @@
     }, 200);
   }
 
-  // Fetch Live Telemetry from /api/nodes to keep readings updated
-  async function syncLiveTelemetry() {
-    try {
-      const res = await fetch('/api/nodes');
-      if (!res.ok) return;
-      const data = await res.json();
-
-      if (data.nodes) {
-        // FLD1
-        if (data.nodes.FLD1) {
-          const s = data.nodes.FLD1.sensors;
-          if (s && s.Water_Distance_m !== undefined) {
-            NODES_CONFIG.fld1.metricValue = s.Water_Distance_m.toFixed(2) + ' m';
-            if (activeSectorKey === 'fld1') {
-            }
-          }
-        }
-        // SLD2
-        if (data.nodes.SLD2) {
-          const s = data.nodes.SLD2.sensors;
-          if (s && s.Slope_Angle !== undefined) {
-            NODES_CONFIG.sld2.gradient = s.Slope_Angle.toFixed(1) + '°';
-            NODES_CONFIG.sld2.metricValue = (s.Soil_Saturation * 100).toFixed(1) + '%';
-            if (activeSectorKey === 'sld2') {
-              document.getElementById('metricGradient3D').textContent = NODES_CONFIG.sld2.gradient;
-            }
-          }
-        }
-        // FIR3
-        if (data.nodes.FIR3) {
-          const s = data.nodes.FIR3.sensors;
-          if (s && s['Temperature[C]'] !== undefined) {
-            NODES_CONFIG.fir3.metricValue = s['Temperature[C]'].toFixed(1) + '°C';
-            if (activeSectorKey === 'fir3') {
-            }
-          }
-        }
-        // POL4
-        if (data.nodes.POL4) {
-          const s = data.nodes.POL4.sensors;
-          if (s && s.pm25 !== undefined) {
-            NODES_CONFIG.pol4.metricValue = s.pm25.toFixed(1) + ' µg/m³';
-            if (activeSectorKey === 'pol4') {
-            }
-          }
-        }
-      }
-    } catch (e) {
-      // Keep running smoothly
-    }
-  }
-
-  // Mount on DOM Ready
+  // The shared telemetry stream updates the selected station.
   document.addEventListener('DOMContentLoaded', () => {
-    init3DMap();
-    setInterval(syncLiveTelemetry, 3500);
+    try {
+      init3DMap();
+    } catch {
+      document.getElementById('map3d').innerHTML =
+        '<div class="p-6 text-white">3D terrain unavailable. <a class="underline" href="/map">Open 2D map</a></div>';
+    }
   });
 </script>
 {% endblock %}

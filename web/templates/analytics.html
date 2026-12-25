@@ -7,6 +7,16 @@
 {% block page_title %}Forecasts{% endblock %}
 {% block page_subtitle %}Jetson GRU · five steps ahead{% endblock %}
 
+{% block extra_head %}
+<style>
+  #stTabs button { padding:0 4px; height:36px }
+  #stepRows tr:hover, #historyRows tr:hover { background:var(--soft) }
+  @media(max-width:460px) {
+    #stepTable td, #stepTable th { padding-inline:3px; font-size:12px }
+    #stepTable .chip { font-size:10px; padding-inline:4px }
+  }
+</style>
+{% endblock %}
 {% block content %}
 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
   <div id="stTabs" class="seg sm:w-[420px]" role="group" aria-label="Station"></div>
@@ -20,7 +30,7 @@
         <div id="fLabel" class="text-[13px]" style="color:var(--muted)">—</div>
         <div id="fValue" class="text-[26px] font-semibold tnum tracking-tight">—</div>
       </div>
-      <div class="flex gap-6">
+      <div class="flex flex-wrap gap-4">
         <div class="stat"><span id="fEndLabel">Forecast</span><span id="fEnd" class="tnum">—</span></div>
         <div id="fRiskStat" class="stat"><span id="fRiskLabel">Risk</span><span id="fRisk" class="tnum">—</span></div>
         <div class="stat"><span>Breach in</span><span id="fLead" class="tnum">—</span></div>
@@ -30,21 +40,29 @@
     <div class="relative h-72 touch-pan-y"><canvas id="fChart" aria-label="Observed and forecast with limits"></canvas></div>
   </div>
 
-  <div class="card p-5 xl:col-span-4">
+  <div class="card p-4 xl:col-span-4 min-w-0">
     <h2 class="text-[15px] font-semibold mb-3">Forecast steps</h2>
-    <table class="data-table"><thead><tr><th>Step</th><th class="num">Value</th><th class="num">vs critical</th><th></th></tr></thead>
-      <tbody id="stepRows"></tbody></table>
+    <div class="overflow-x-auto"><table id="stepTable" class="data-table"><thead><tr><th>Step</th><th class="num">Value</th><th class="num">vs critical</th><th class="num">Level</th></tr></thead>
+      <tbody id="stepRows"></tbody></table></div>
     <div id="modelInfo" class="text-[12px] mt-3" style="color:var(--muted)"></div>
   </div>
 </section>
 
 <section class="card p-5 space-y-3" data-live>
-  <div class="flex items-center justify-between">
+  <div class="flex flex-wrap items-center justify-between gap-3">
     <h2 class="text-[15px] font-semibold">Recent readings</h2>
-    <span class="text-[12px]" style="color:var(--muted)">last 20 hub samples</span>
+    <span id="historyStats" class="text-[12px] tnum" style="color:var(--muted)"></span>
   </div>
   <div class="relative h-56 touch-pan-y"><canvas id="hChart" aria-label="Recent readings"></canvas>
     <p id="hEmpty" class="hidden absolute inset-0 flex items-center justify-center text-[13px]" style="color:var(--muted)">No readings yet · waiting for station packets</p></div>
+  <details id="historyDetails" style="border-top:1px solid var(--line)" hidden>
+    <summary class="cursor-pointer text-sm py-3">View sample values</summary>
+    <div class="overflow-auto max-h-64">
+      <table class="data-table"><thead><tr><th>Hub time</th><th id="sampleMetric" class="num">Value</th></tr></thead>
+        <tbody id="historyRows"></tbody>
+      </table>
+    </div>
+  </details>
 </section>
 {% endblock %}
 
@@ -52,21 +70,36 @@
 <script>
 (function () {
   const HIST_KEY = { FLD1: 'fld1_distance', SLD2: 'sld2_slope', FIR3: 'fir3_smoke', POL4: 'pol4_pm25' };
-  let sel = SENTINEL_STATIONS[location.hash.slice(1)] ? location.hash.slice(1) : 'FLD1';
+  let sel = Object.hasOwn(SENTINEL_STATIONS, location.hash.slice(1)) ? location.hash.slice(1) : 'FLD1';
   let fChart = null, hChart = null, history = [], lastHistAt = 0;
 
   async function loadHistory() {
     if (Date.now() - lastHistAt < 5000) return;  // history changes slowly; don't add a request to every poll
     lastHistAt = Date.now();
-    try { history = (await fetch(`${API_BASE}/api/history`).then(r => r.json())).history || []; } catch (e) { /* page-level note covers it */ }
+    try {
+      const res = await fetch(`${API_BASE}/api/history`);
+      if (!res.ok) throw new Error();
+      history = (await res.json()).history || [];
+      document.getElementById('hEmpty').textContent = 'Waiting for station packets';
+    } catch {
+      history = [];
+      document.getElementById('hEmpty').textContent = 'History unavailable · retrying';
+    }
   }
 
   function renderHistory(v) {
     const vals = history.map(h => h[HIST_KEY[v.id]]);
-    document.getElementById('hEmpty').classList.toggle('hidden', history.length > 0);
+    const readings = vals.filter(Number.isFinite);
+    document.getElementById('hEmpty').classList.toggle('hidden', readings.length > 0);
+    document.getElementById('historyStats').textContent = readings.length
+      ? `${readings.length} samples · Min ${fmtNum(Math.min(...readings), v.m.dp)} · Max ${fmtNum(Math.max(...readings), v.m.dp)} ${v.m.unit}` : '';
+    document.getElementById('historyDetails').hidden = !readings.length;
+    document.getElementById('sampleMetric').textContent = `${v.m.metric} (${v.m.unit})`;
+    document.getElementById('historyRows').innerHTML = history.map((h, i) =>
+      `<tr><td>${ui.esc(h.time)}</td><td class="num">${fmtNum(vals[i], v.m.dp)}</td></tr>`).reverse().join('');
     const muted = ui.cssVar('--muted'), grid = ui.cssVar('--line');
     const data = { labels: history.map(h => h.time), datasets: [
-      { data: vals, borderColor: ui.cssVar('--accent'), borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 4, tension: .25 },
+      { data: vals, borderColor: ui.cssVar('--accent'), borderWidth: 2, pointRadius: 2, pointHoverRadius: 4, tension: 0 },
       { data: vals.map(() => v.crit), borderColor: ui.cssVar('--crit'), borderWidth: 1, borderDash: [4, 4], pointRadius: 0, pointHoverRadius: 0 }] };
     const options = { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false },
       plugins: { legend: { display: false }, tooltip: { backgroundColor: ui.cssVar('--tip'), displayColors: false, filter: i => i.datasetIndex === 0,
@@ -80,13 +113,15 @@
   async function render(d) {
     const vms = ui.all(d), v = vms.find(x => x.id === sel), m = v.m;
     const tabs = document.getElementById('stTabs');
+    const focused = tabs.contains(document.activeElement) && document.activeElement.dataset.id;
     tabs.innerHTML = vms.map(x => {
       const dot = x.state !== 'ok' || x.breach ? `<span class="dot" style="background:var(--${x.state === 'crit' || (x.breach && x.breach.level === 'crit') ? 'crit' : 'warn'})"></span>` : '';
       return `<button type="button" data-id="${x.id}" aria-pressed="${x.id === sel}" title="${x.m.hazard}">${dot}${x.id}</button>`;
     }).join('');
     tabs.querySelectorAll('button').forEach(b => b.onclick = () => { sel = b.dataset.id; location.replace('#' + sel); render(window.sentinel_latest_data); });
 
-    document.getElementById('fLabel').textContent = `${m.metric} · ${v.id} · ${m.place}`;
+    if (focused) tabs.querySelector(`[data-id="${focused}"]`)?.focus({preventScroll:true});
+    document.getElementById('fLabel').textContent = `${m.hazard} · ${m.metric} · ${v.id} · ${m.place}`;
     document.getElementById('fValue').innerHTML = `${fmtNum(v.value, m.dp)} <span class="text-[14px] font-normal" style="color:var(--muted)">${m.unit}</span>`;
     document.getElementById('fEnd').textContent = v.end != null ? `${fmtNum(v.end, m.dp)} ${m.unit}` : '—';
     document.getElementById('fEndLabel').textContent = v.horizon ? `+${v.horizon} min` : 'Forecast';
@@ -94,7 +129,7 @@
     document.getElementById('fRiskStat').setAttribute('data-tip', v.riskTip);
     document.getElementById('fRisk').textContent = v.risk ?? '—';
     const lead = document.getElementById('fLead');
-    lead.textContent = v.breach ? `${v.breach.min} min` : 'None';
+    lead.textContent = v.breach ? `${v.breach.min} min` : v.steps.length ? 'None' : '—';
     lead.style.color = v.breach ? `var(--${v.breach.level}-ink)` : 'var(--ink)';
     fChart = ui.forecastChart(document.getElementById('fChart'), v, fChart);
 
@@ -109,7 +144,7 @@
     document.getElementById('modelInfo').textContent = v.fc && v.fc.success ? v.fc.ai_engine : (v.fc && v.fc.error) || '';
 
     await loadHistory();
-    renderHistory(v);
+    if (v.id === sel) renderHistory(v);
   }
 
   window.exportCsv = function () {

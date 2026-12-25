@@ -1,72 +1,74 @@
 {% extends "base.html" %}
 
-{#
-  Overview — built with the dashboard-design skill.
-
-  Question:  "Is any station in danger now or within its forecast window, and what do I do about it?"
-  Numbers:   alerts now · next predicted breach · stations live · alarms state · per-station reading vs limits.
-  Problems → action:
-    status Hazardous (reading past critical)        → red "Critical" chip ▲ + "Send SOS" on the row
-    status Warning / reading past warning limit      → amber "Warning" chip + "Open" to telemetry
-    GRU forecast crosses critical in its window      → red "in N min" chip + "Siren on" on the row
-    no LoRa packet for 15 s (or never)               → amber "No signal" + "Check link" to Hub & LoRa
-  Limits come from server LIMITS (forecast.thresholds), falling back to SENTINEL_STATIONS in base.html.
-  FLD1 is the distance from the sensor down to the water: lower is worse, critical under 3 m.
-
-  Deviations from the skill's house style (written down on purpose):
-  - Accent is the project's Action Cobalt (#155DFC, DESIGN.md), not #3e63dd.
-  - KPI cards only report (a monitoring screen), so they are separate cards and do not drive the chart;
-    the forecast chart has its own station tabs.
-  - Readings from a station that has never sent a packet are drawn muted: they are hub baseline or drill values.
-#}
-
 {% block title %}Overview · Disaster Sentinel{% endblock %}
 {% block page_title %}Overview{% endblock %}
-{% block page_subtitle %}Uttarakhand · 4 stations · live forecast{% endblock %}
+{% block page_subtitle %}Uttarakhand · 4 stations · hazard monitoring{% endblock %}
 
 
+
+{% block extra_head %}
+<style>
+  #stationBoard, #alarmPanel { scroll-margin-top:96px }
+  #viewSwitch button { min-width:104px; height:34px }
+  #stationBoard .c-name:hover .s-name { color:var(--accent); text-decoration:underline }
+  #stationBoard .board-head { background:var(--soft); padding-top:8px }
+  #forecastView[hidden], #boardView[hidden] { display:none }
+  #plot canvas { max-width:100% }
+  #forecastView .stat { min-width:0 }
+  #forecastView .legend, #actRows .font-medium { flex-wrap:wrap }
+  @media (max-width:540px) {
+    #viewSwitch { width:100% }
+    #fcTabs button { height:36px; padding:0 2px }
+    #stationBoard .srow { padding:14px; column-gap:8px }
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    #boardView, #forecastView { animation:revealView .24s ease-out }
+    @keyframes revealView { from { opacity:0; transform:translateY(5px) } }
+  }
+</style>
+{% endblock %}
 
 {% block content %}
-<!-- 1. KPI cards: report only -->
-<section class="grid grid-cols-2 lg:grid-cols-4 gap-4" data-live>
-  <div id="kpiAlerts" class="card kpi" data-tip="Stations in Warning or Critical state right now">
-    <div class="kpi-head"><span>Alerts</span><span class="kpi-ico"><i class="fa-solid fa-triangle-exclamation"></i></span></div>
-    <div id="kpiAlertsVal" class="kpi-val tnum"><span class="skel">0</span></div>
-    <div id="kpiAlertsFoot" class="kpi-foot tnum">of 4 stations</div>
-  </div>
-  <div id="kpiBreach" class="card kpi" data-tip="Earliest time a GRU forecast crosses a critical limit, within each station's forecast window">
-    <div class="kpi-head"><span>Next breach</span><span class="kpi-ico"><i class="fa-regular fa-clock"></i></span></div>
-    <div id="kpiBreachVal" class="kpi-val tnum"><span class="skel">None</span></div>
-    <div id="kpiBreachFoot" class="kpi-foot tnum">forecast window</div>
-  </div>
-  <div id="kpiLive" class="card kpi" data-tip="Stations that sent a LoRa packet in the last 15 s">
-    <div class="kpi-head"><span>Stations live</span><span class="kpi-ico"><i class="fa-solid fa-tower-broadcast"></i></span></div>
-    <div id="kpiLiveVal" class="kpi-val tnum"><span class="skel">0 / 4</span></div>
-    <div id="kpiLiveFoot" class="kpi-foot tnum">15 s timeout</div>
-  </div>
-  <div id="kpiAlarm" class="card kpi" data-tip="Jetson GPIO siren (pin 12) and strobe relay (pin 16). Both switch on automatically for a critical station.">
-    <div class="kpi-head"><span>Siren · Strobe</span><span class="kpi-ico"><i class="fa-solid fa-bullhorn"></i></span></div>
-    <div id="kpiAlarmVal" class="kpi-val"><span class="skel">Off</span></div>
-    <div id="kpiAlarmFoot" class="kpi-foot">auto on critical</div>
-  </div>
+<section class="card summary-strip" data-live>
+  <a href="/alerts" id="kpiAlerts" class="kpi" data-tip="Stations in Warning or Critical state right now">
+    <span class="kpi-head"><span>Alerts</span><span class="kpi-ico"><i class="fa-solid fa-triangle-exclamation"></i></span></span>
+    <span id="kpiAlertsVal" class="kpi-val tnum"><span class="skel">0</span></span>
+    <span id="kpiAlertsFoot" class="kpi-foot tnum">of 4 stations</span>
+  </a>
+  <button type="button" aria-controls="forecastView" id="kpiBreach" class="kpi" data-tip="Open the earliest forecast breach, prioritizing critical limits">
+    <span class="kpi-head"><span>Next breach</span><span class="kpi-ico"><i class="fa-regular fa-clock"></i></span></span>
+    <span id="kpiBreachVal" class="kpi-val tnum"><span class="skel">None</span></span>
+    <span id="kpiBreachFoot" class="kpi-foot tnum">forecast window</span>
+  </button>
+  <a href="/hardware" id="kpiLive" class="kpi" data-tip="Stations that sent a LoRa packet in the last 15 s">
+    <span class="kpi-head"><span>Stations live</span><span class="kpi-ico"><i class="fa-solid fa-tower-broadcast"></i></span></span>
+    <span id="kpiLiveVal" class="kpi-val tnum"><span class="skel">0 / 4</span></span>
+    <span id="kpiLiveFoot" class="kpi-foot tnum">15 s timeout</span>
+  </a>
+  <a href="#alarmPanel" id="kpiAlarm" class="kpi" data-tip="Jetson GPIO siren (pin 12) and strobe relay (pin 16). Both switch on automatically for a critical station.">
+    <span class="kpi-head"><span>Siren · Strobe</span><span class="kpi-ico"><i class="fa-solid fa-bullhorn"></i></span></span>
+    <span id="kpiAlarmVal" class="kpi-val"><span class="skel">Off</span></span>
+    <span id="kpiAlarmFoot" class="kpi-foot">auto on critical</span>
+  </a>
 </section>
 
-<!-- 2. Station board: where problems show, with the action on the row -->
-<section class="card board pt-4 pb-1" data-live>
-  <div class="flex items-center justify-between px-5 pb-3">
-    <div class="flex flex-wrap items-center gap-x-5 gap-y-1"><h2 class="text-[15px] font-semibold" style="color:var(--ink)">Stations</h2><span id="meterLegend"></span></div>
-    <a href="/monitoring" class="btn btn-ghost">Live telemetry <i class="fa-solid fa-arrow-right text-[11px]"></i></a>
+<section id="stationBoard" class="card board" data-live aria-label="Stations and forecasts">
+  <div class="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-5">
+    <div id="viewSwitch" class="seg" role="group" aria-label="Station view">
+      <button type="button" aria-pressed="true" aria-controls="boardView"><i class="fa-solid fa-list mr-1"></i> Stations</button>
+      <button type="button" aria-pressed="false" aria-controls="forecastView"><i class="fa-solid fa-chart-line mr-1"></i> Forecasts</button>
+    </div>
+    <div id="meterLegend"></div>
+    <a href="/monitoring" class="btn btn-ghost">Telemetry <i class="fa-solid fa-arrow-right text-[11px]"></i></a>
   </div>
+  <div id="boardView">
   <div class="board-head">
     <span>Station</span><span>Status</span><span class="text-right">Now</span>
     <span>Position vs limits</span><span>Forecast</span><span>Link</span><span></span>
   </div>
   <div id="stationRows"></div>
-</section>
-
-<!-- 3. Forecast + controls -->
-<section class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-  <div class="card p-5 xl:col-span-8 space-y-4" data-live>
+  </div>
+  <div id="forecastView" class="px-4 sm:px-5 pb-5 space-y-4" hidden>
     <div class="flex flex-col md:flex-row md:items-start justify-between gap-3">
       <div class="min-w-0">
         <div id="fcLabel" class="text-[13px]" style="color:var(--muted)">Distance to water · FLD1</div>
@@ -75,18 +77,21 @@
       <div id="fcTabs" class="seg md:w-[360px]" role="group" aria-label="Station"></div>
     </div>
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <div class="flex gap-6">
+      <div class="flex flex-wrap gap-4 sm:gap-6">
         <div class="stat"><span id="fcEndLabel">Forecast</span><span id="fcEnd" class="tnum">—</span></div>
         <div id="fcRiskStat" class="stat"><span id="fcRiskLabel">Risk</span><span id="fcRisk" class="tnum">—</span></div>
         <div class="stat"><span>Breach in</span><span id="fcLead" class="tnum">—</span></div>
       </div>
       <div id="fcLegend"></div>
     </div>
-    <div class="relative h-64 touch-pan-y"><canvas id="forecastChart" aria-label="Observed and forecast values with limits"></canvas></div>
+    <p id="fcNote" class="text-[13px]" style="color:var(--muted)"></p>
+    <div id="plot" class="relative h-64 touch-pan-y"><canvas id="forecastChart" aria-label="Observed and forecast values with limits"></canvas></div>
   </div>
 
-  <div class="xl:col-span-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-1 gap-6">
-    <div class="card p-5" data-live>
+</section>
+
+<section class="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <div id="alarmPanel" class="card p-5" data-live>
       <div class="flex items-center justify-between mb-2">
         <h2 class="text-[15px] font-semibold" style="color:var(--ink)">Alarms</h2>
       </div>
@@ -95,12 +100,11 @@
 
     <div class="card p-5" data-live>
       <div class="flex items-center justify-between mb-1">
-        <h2 class="text-[15px] font-semibold" style="color:var(--ink)">Incidents</h2>
-        <a href="/alerts" class="btn btn-ghost">All <i class="fa-solid fa-arrow-right text-[11px]"></i></a>
+        <h2 class="text-[15px] font-semibold" style="color:var(--ink)">Recent incidents</h2>
+        <a href="/alerts" class="btn btn-ghost">View all <i class="fa-solid fa-arrow-right text-[11px]"></i></a>
       </div>
       <div id="incidentRows"><div class="py-6 text-[13px]" style="color:var(--muted)">Loading…</div></div>
     </div>
-  </div>
 </section>
 {% endblock content %}
 
@@ -114,6 +118,25 @@
   let userPicked = false;       // after a click, don't auto-switch to the worst station
 
   const { esc, ago, bullet } = ui;
+
+  const panel = document.getElementById('forecastView');
+  const switches = document.querySelectorAll('#viewSwitch button');
+  function showForecast(open) {
+    panel.hidden = !open;
+    document.getElementById('boardView').hidden = open;
+    document.getElementById('meterLegend').hidden = open;
+    switches.forEach(btn => btn.setAttribute('aria-pressed', btn.getAttribute('aria-controls') === (open ? 'forecastView' : 'boardView')));
+    if (open) render(window.sentinel_latest_data);
+  }
+  switches[0].onclick = () => showForecast(false);
+  switches[1].onclick = () => showForecast(true);
+  document.getElementById('kpiBreach').onclick = () => {
+    selected = document.getElementById('kpiBreach').dataset.station;
+    userPicked = !!selected;
+    showForecast(true);
+    switches[1].focus({preventScroll:true});
+    document.getElementById('stationBoard').scrollIntoView({block:'start'});
+  };
 
   // ---------- KPI cards ----------
   function setKpi(id, cls, val, foot) {
@@ -132,9 +155,13 @@
       n ? `${crit} critical · ${warn} warning` : `of ${vms.length} stations`);
 
     const b = vms.filter(v => v.breach).sort((a, c) => (a.breach.level === c.breach.level ? a.breach.min - c.breach.min : a.breach.level === 'crit' ? -1 : 1))[0];
+    document.getElementById('kpiBreach').dataset.station = b?.id || '';
     if (b) setKpi('kpiBreach', b.breach.level === 'crit' ? 'is-crit' : 'is-warn', `${b.breach.min} min`,
       `${b.id} · ${b.breach.level === 'crit' ? 'critical' : 'warning'} limit`);
-    else setKpi('kpiBreach', null, 'None', 'forecast window');
+    else {
+      const count = vms.filter(v => v.steps.length).length;
+      setKpi('kpiBreach', null, count ? 'None' : '—', count ? `${count} forecasts available` : 'No forecasts available');
+    }
 
     const live = vms.filter(v => v.live);
     const weakest = live.length ? Math.min(...live.map(v => v.rssi)) : null;
@@ -150,7 +177,7 @@
 
   // ---------- Station board ----------
   function stationRow(v) {
-    const status = ui.chip(v);
+    const status = !v.live && v.state === 'ok' ? '<span class="chip chip-quiet">Unknown</span>' : ui.chip(v);
 
     const valCls = v.state === 'crit' ? 'is-crit' : v.state === 'warn' ? 'is-warn' : (v.everSeen ? '' : 'is-muted');
     const valTip = v.everSeen ? `${v.m.metric}, last packet ${ago(v.lastAgo)} ago` : 'No packet received yet: hub baseline or drill value';
@@ -166,7 +193,7 @@
 
     let link;
     if (v.live) link = `<span class="tnum">${ago(v.lastAgo)} ago</span><br><span class="tnum" style="color:var(--muted)">${v.rssi} dBm · ${v.battery}%</span>`;
-    else link = `<span class="is-warn"><i class="fa-solid fa-signal mr-1 text-[11px]"></i>No signal</span><br><span class="tnum" style="color:var(--muted)">${v.lastAgo != null ? `last ${ago(v.lastAgo)} ago` : 'never seen'}</span>`;
+    else link = `<span style="color:var(--muted)"><i class="fa-solid fa-signal mr-1 text-[11px]"></i>No signal</span><br><span class="tnum" style="color:var(--muted)">${v.lastAgo != null ? `last ${ago(v.lastAgo)} ago` : 'never seen'}</span>`;
 
     let act = '';
     if (v.state === 'crit') act = `<button class="btn btn-crit" onclick="openSosModal()">Send SOS</button>`;
@@ -176,10 +203,10 @@
     else act = `<a class="btn btn-ghost" href="/monitoring#${v.m.anchor}" aria-label="Open ${v.id}"><i class="fa-solid fa-chevron-right text-[11px]"></i></a>`;
 
     return `<div class="srow ${v.state === 'crit' ? 'is-crit' : v.state === 'warn' ? 'is-warn' : ''}">
-      <div class="c-name flex items-center gap-3 min-w-0">
+      <a href="/monitoring#${v.m.anchor}" class="c-name flex items-center gap-3 min-w-0">
         <span class="s-ico"><i class="fa-solid ${v.m.icon}"></i></span>
         <div class="min-w-0"><div class="s-name">${v.id} · ${esc(v.m.hazard)}</div><div class="s-sub">${esc(v.m.place)}</div></div>
-      </div>
+      </a>
       <div class="c-status">${status}</div>
       <div class="c-val s-val tnum ${valCls}" data-tip="${esc(valTip)}">${fmtNum(v.value, v.m.dp)}<small>${esc(v.m.unit)}</small></div>
       <div class="c-bullet">${bullet(v)}</div>
@@ -192,14 +219,20 @@
   // ---------- Forecast chart ----------
   function renderTabs(vms) {
     const box = document.getElementById('fcTabs');
-    box.innerHTML = vms.map(v => {
+    if (!box.children.length) {
+      box.innerHTML = vms.map(v => `<button type="button" title="${esc(v.m.hazard)}" data-id="${v.id}"><span class="dot"></span>${v.id}</button>`).join('');
+      box.querySelectorAll('button').forEach(b => b.onclick = () => {
+        selected = b.dataset.id;
+        userPicked = true;
+        render(window.sentinel_latest_data);
+      });
+    }
+    vms.forEach((v, i) => {
       const dot = v.state === 'crit' || (v.breach && v.breach.level === 'crit') ? 'var(--crit)'
                 : v.state === 'warn' || v.breach ? 'var(--warn)' : null;
-      return `<button type="button" aria-pressed="${v.id === selected}" title="${esc(v.m.hazard)}" data-id="${v.id}">
-        ${dot ? `<span class="dot" style="background:${dot}"></span>` : ''}${v.id}</button>`;
-    }).join('');
-    box.querySelectorAll('button').forEach(b => b.onclick = () => {
-      selected = b.dataset.id; userPicked = true; render(window.sentinel_latest_data);
+      const btn = box.children[i];
+      btn.setAttribute('aria-pressed', v.id === selected);
+      btn.firstElementChild.style.background = dot || 'transparent';
     });
   }
 
@@ -215,12 +248,21 @@
     lead.textContent = v.breach ? `${v.breach.min} min` : 'None';
     lead.style.color = v.breach ? (v.breach.level === 'crit' ? 'var(--crit-ink)' : 'var(--warn-ink)') : 'var(--ink)';
 
+    const available = !!v.steps.length;
+    document.getElementById('plot').hidden = !available;
+    document.getElementById('fcLegend').hidden = !available;
+    const source = v.live ? 'Live' : v.everSeen ? `Last packet ${ago(v.lastAgo)} ago` : 'No packets yet · baseline or drill values';
+    document.getElementById('fcNote').textContent = `${v.m.place} · ${source}${available ? '' : ' · Forecast unavailable'}`;
+    if (!available) { lead.textContent = '—'; return; }
     chart = ui.forecastChart(document.getElementById('forecastChart'), v, chart);
   }
 
   // ---------- Alarms ----------
+  let lastAlarms;
   function renderActuators(hub) {
-    document.getElementById('actRows').innerHTML = ui.alarms(hub);
+    const rows = document.getElementById('actRows');
+    const html = ui.alarms(hub);
+    if (html !== lastAlarms) rows.innerHTML = lastAlarms = html;
   }
 
   // ---------- Incidents ----------
@@ -231,7 +273,7 @@
       return;
     }
     const today = new Date().toISOString().slice(0, 10);
-    box.innerHTML = list.slice(0, 6).map(i => {
+    box.innerHTML = list.slice(0, 4).map(i => {
       const sev = (i.severity || '').toUpperCase();
       const col = sev === 'CRITICAL' ? 'var(--crit)' : sev === 'WARNING' ? 'var(--warn)' : 'var(--line-strong)';
       const ts = String(i.timestamp || '');
@@ -259,8 +301,10 @@
       const worst = [...vms].sort((a, b) => rank(b) - rank(a))[0];
       selected = rank(worst) > 0 ? worst.id : (selected || IDS[0]);
     }
-    renderTabs(vms);
-    renderChart(vms.find(v => v.id === selected));
+    if (!panel.hidden) {
+      renderTabs(vms);
+      renderChart(vms.find(v => v.id === selected));
+    }
     renderActuators(d.hub);
     renderIncidents(d.incidents || []);
   }

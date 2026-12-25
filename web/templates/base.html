@@ -5,10 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{% block title %}Disaster Sentinel · Autonomous Disaster Intelligence Platform{% endblock %}</title>
 
-  <!-- Fonts: IBM Plex Sans (UI) + IBM Plex Mono (pins, codes), per DESIGN.md -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="preload" as="font" href="/static/fonts/manrope.woff2" type="font/woff2" crossorigin>
+  <style>
+    @font-face {
+      font-family: Manrope;
+      src: url('/static/fonts/manrope.woff2') format('woff2');
+      font-weight: 400 800;
+      font-display: swap;
+    }
+  </style>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -18,8 +23,8 @@
       theme: {
         extend: {
           fontFamily: {
-            sans: ['IBM Plex Sans', 'Arial', 'sans-serif'],
-            mono: ['IBM Plex Mono', 'Consolas', 'monospace'],
+            sans: ['Manrope', 'Arial', 'sans-serif'],
+            mono: ['Manrope', 'Consolas', 'monospace'],
           },
           // Project colours resolve to the theme tokens, so they follow light/dark.
           colors: {
@@ -76,7 +81,7 @@
       const p = window.getChartPalette();
       Chart.defaults.color = p.tickColor;
       Chart.defaults.borderColor = p.gridColor;
-      Chart.defaults.font.family = "'IBM Plex Sans', Arial, sans-serif";
+      Chart.defaults.font.family = "'Manrope', Arial, sans-serif";
       if (!Chart.defaults.plugins) Chart.defaults.plugins = {};
       if (!Chart.defaults.plugins.legend) Chart.defaults.plugins.legend = {};
       if (!Chart.defaults.plugins.legend.labels) Chart.defaults.plugins.legend.labels = {};
@@ -110,44 +115,62 @@
     }
     html.dark {
       color-scheme: dark;
-      /* Neutral charcoal, flat, after the user's reference (admin-console dark) */
-      --page: #222222; --card: #2B2B2B; --soft: #363636; --side: #1C1C1C;
-      --ink: #FFFFFF; --ink-2: #DDDDDD; --muted: #A9A9A9;   /* muted >= 5.5:1 on card and soft */
-      --line: rgba(255,255,255,.10); --line-strong: rgba(255,255,255,.20);
-      --accent: #3BA0D8;  --accent-rgb: 59 160 216;  --accent-fill: #0E76A8;  /* links, data, selected rows */
-      --nav: #D4472A;     /* active primary navigation, white text */
-      --seg-on: #A8A8A8;  /* active sub-tab, dark text */
-      --warn: #FFA53D;    --warn-rgb: 255 165 61;  --warn-ink: #FFBE70;
-      --crit: #FF5A63;    --crit-rgb: 255 90 99;   --crit-ink: #FF8C93;
+      --page: #101112; --card: #191b1c; --soft: #232627; --side: #141617;
+      --ink: #f6f7f7; --ink-2: #d4d7d6; --muted: #a0a6a5;
+      --line: #2e3132; --line-strong: #464b4a;
+      --accent: #9cdac3; --accent-rgb: 156 218 195; --accent-fill: #326858;
+      --nav: #22332e; --live: var(--accent);
+      --warn: #e8b971; --warn-rgb: 232 185 113; --warn-ink: #efc988;
+      --crit: #ed7777; --crit-rgb: 237 119 119; --crit-ink: #ff9999;
+      --limit-low: #747b79; --limit-high: #adb4b2;
       --tip: #111111;
       --shadow-card: none;
       --shadow-pop: 0 8px 24px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.08);
     }
-    /* Flat, square-ish geometry in dark (reference uses ~3px corners) */
-    html.dark .card, html.dark .card-base { border-radius: 4px !important; }
-    html.dark .rounded-xl, html.dark .rounded-lg, html.dark .rounded-2xl, html.dark .rounded-\[10px\] { border-radius: 4px !important; }
-    html.dark .btn, html.dark .pill, html.dark .icon-btn, html.dark .seg, html.dark .seg button, html.dark .tile, html.dark .chip { border-radius: 3px; }
-    html.dark .shell-nav a { border-radius: 3px; }
-    html.dark .shell-nav a.is-active { background: var(--nav); color: #fff; box-shadow: none; }
-    html.dark .shell-nav a.is-active i { color: #fff; }
-    html.dark .seg { background: var(--side); }
-    html.dark .seg button[aria-pressed="true"] { background: var(--seg-on); color: #111; box-shadow: none; }
+    html.dark .shell-nav a.is-active { background: var(--nav); color: var(--accent); box-shadow: none; }
+    .nav-group { padding: 18px 10px 6px; color:var(--muted); font-size:11px; font-weight:600; letter-spacing:.09em; text-transform:uppercase; }
+    .fox-sidebar { overflow-y:auto; gap:24px; }
+    .reference > summary { cursor:pointer; padding:16px 20px; font-size:15px; font-weight:600; color:var(--accent); }
+    .reference[open] > summary { border-bottom:1px solid var(--line); }
+    .reference > section { margin:16px; }
+    :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+    #jump { background:var(--card); color:var(--ink); width:min(420px,94vw); padding:16px; margin:auto; border-radius:16px; border:1px solid var(--line); }
+    #jump::backdrop { background:#030915b8; backdrop-filter:blur(5px); }
+    #jump a { height:42px; }
+    @media (max-width:1023px) {
+      .fox-sidebar:not(.open) { visibility:hidden; }
+      .fox-sidebar.open { height:100dvh; }
+    }
+    @media (max-width:480px) {
+       .kpi-foot { white-space:normal; overflow-wrap:anywhere; }
+      header #updatedPill { font-size:11px; padding:0 5px; }
+      header #topStatusPill { display:none; }
+      header.sticky { gap:4px; padding-inline:10px; }
+    }
+    @media (prefers-reduced-motion:no-preference) {
+      .reference[open] > section, #jump[open] { animation: reveal .2s ease-out; }
+      @keyframes reveal { from { opacity:0; transform:translateY(5px); } }
+      .btn:active, .icon-btn:active { transform:scale(.96); }
+    }
+    @media (prefers-reduced-motion:reduce) {
+      *, *::before, *::after { animation:none!important; transition:none!important; scroll-behavior:auto!important; }
+    }
     html.dark #dashboardSidebar { background: var(--side) !important; }
     html.dark header.sticky { background: var(--side) !important; backdrop-filter: none !important; }
     html.dark .btn-line { background: var(--soft); border-color: var(--line); }
-    html.dark .btn-line:hover { background: #444; }
+    html.dark .btn-line:hover { background: var(--nav); }
     html.dark a:not(.btn):not(.pill):not(.icon-btn):not([class*="bg-"]):hover { color: inherit; }
     body {
       background-color: var(--page);
       color: var(--ink);
-      font-family: 'IBM Plex Sans', Arial, sans-serif;
+      font-family: 'Manrope', Arial, sans-serif;
       font-size: 14px;
     }
     .tnum { font-variant-numeric: tabular-nums; }
 
     /* Shell: sidebar + header */
     .shell-nav a {
-      display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px;
+      display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px;
       border-radius: 10px; font-size: 13px; font-weight: 500; color: var(--ink-2);
       transition: background-color .12s ease, color .12s ease;
     }
@@ -181,7 +204,7 @@
     #tip.show { opacity: 1; transform: none; }
 
     /* ---- Shared UI kit (all pages) ---- */
-    .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-card); }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-card); }
     html.is-stale [data-live] { opacity: .45; transition: opacity .2s ease; }
 
     /* KPI cards (report only) */
@@ -233,8 +256,8 @@
     .meter-track span { position: absolute; top: 0; bottom: 0; }
     .meter-track .mz-crit { right: 0; }
     .mz-safe { background: color-mix(in srgb, var(--ink) 9%, transparent); left: 0; }
-    .mz-warn { background: rgb(var(--warn-rgb) / .35); }
-    .mz-crit { background: rgb(var(--crit-rgb) / .35); }
+    .mz-warn { background: var(--limit-low); }
+    .mz-crit { background: var(--limit-high); }
     .meter-now { position: absolute; top: 50%; width: 14px; height: 14px; border-radius: 9999px; transform: translate(-50%, -50%);
                             transition: left .4s cubic-bezier(.4,0,.2,1); }
     .meter-now { border: 2px solid var(--card); box-shadow: 0 0 0 1px rgba(0,0,0,.08), 0 1px 3px rgba(0,0,0,.2); z-index: 2; }
@@ -266,7 +289,7 @@
     .tile small, .tile b small { font-size: 11px; font-weight: 400; color: var(--muted); margin-left: 3px; }
 
     .s-link { font-size: 12.5px; color: var(--ink-2); line-height: 1.35; }
-    .s-link .is-warn { color: var(--warn-ink); font-weight: 500; }
+    .s-link .is-warn { color: var(--muted); font-weight: 500; }
 
     .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 30px; padding: 0 12px;
            border-radius: 9px; font-size: 12.5px; font-weight: 600; white-space: nowrap; transition: background-color .12s ease; }
@@ -314,7 +337,7 @@
     @media (prefers-reduced-motion: reduce) { .skel { animation: none; } .meter-now { transition: none; } }
 
     /* Legacy class still used by the map pages: same surface as .card */
-    .card-base { background: var(--card) !important; border: 1px solid var(--line) !important; border-radius: 16px !important; box-shadow: var(--shadow-card) !important; }
+    .card-base { background: var(--card) !important; border: 1px solid var(--line) !important; border-radius: 12px !important; box-shadow: var(--shadow-card) !important; }
     .nav-link-active { background-color: rgb(var(--accent-rgb) / .12) !important; color: var(--accent) !important; font-weight: 600 !important; }
     .nav-link-active i { color: var(--accent) !important; }
     /* Scrollbar */
@@ -337,28 +360,43 @@
     html.dark .border-slate-100, html.dark .border-slate-200, html.dark .border-slate-300, html.dark .border-gray-200 { border-color: var(--line) !important; }
     html.dark .border-slate-400 { border-color: var(--line-strong) !important; }
     html.dark .divide-slate-100 > * + *, html.dark .divide-slate-200 > * + * { border-color: var(--line) !important; }
-    /* light tints -> translucent tints of the same hue */
-    html.dark .bg-blue-50, html.dark .bg-blue-100, html.dark [class*="bg-blue-50/"] { background-color: rgb(var(--accent-rgb) / .12) !important; }
-    html.dark .bg-emerald-50, html.dark .bg-emerald-100, html.dark .bg-green-50 { background-color: rgb(52 196 139 / .12) !important; }
-    html.dark .bg-amber-50, html.dark .bg-amber-100, html.dark .bg-orange-50 { background-color: rgb(255 154 61 / .12) !important; }
-    html.dark .bg-rose-50, html.dark .bg-rose-100, html.dark .bg-red-50 { background-color: rgb(255 90 99 / .12) !important; }
-    html.dark .bg-purple-50, html.dark .bg-indigo-50 { background-color: rgb(167 139 250 / .12) !important; }
-    html.dark .border-blue-200, html.dark [class*="border-blue-200/"] { border-color: rgb(var(--accent-rgb) / .3) !important; }
-    html.dark .border-emerald-200, html.dark .border-green-200 { border-color: rgb(52 196 139 / .3) !important; }
-    html.dark .border-amber-200, html.dark .border-orange-200 { border-color: rgb(255 154 61 / .3) !important; }
-    html.dark .border-rose-200, html.dark .border-rose-300, html.dark .border-red-200 { border-color: rgb(255 90 99 / .35) !important; }
-    html.dark .border-purple-200, html.dark .border-indigo-100, html.dark .border-indigo-200 { border-color: rgb(167 139 250 / .3) !important; }
-    html.dark .bg-indigo-100, html.dark .bg-indigo-50 { background-color: rgb(129 140 248 / .14) !important; }
-    html.dark .bg-teal-50 { background-color: rgb(45 212 191 / .12) !important; }
-    html.dark .text-indigo-500, html.dark .text-indigo-700 { color: #A5B4FC !important; }
-    html.dark .text-teal-600, html.dark .text-teal-700 { color: #5EEAD4 !important; }
-    /* saturated -600..900 text is too dark on a dark card: lift it */
-    html.dark .text-blue-600, html.dark .text-blue-700, html.dark .text-blue-800, html.dark .text-blue-900, html.dark .text-sky-600 { color: var(--accent) !important; }
-    html.dark .text-emerald-600, html.dark .text-emerald-700, html.dark .text-emerald-800, html.dark .text-green-600, html.dark .text-green-700 { color: #4ADE9B !important; }
-    html.dark .text-amber-600, html.dark .text-amber-700, html.dark .text-amber-800, html.dark .text-orange-600 { color: #FFB872 !important; }
-    html.dark .text-rose-600, html.dark .text-rose-700, html.dark .text-red-600, html.dark .text-red-700 { color: #FF8C93 !important; }
-    html.dark .text-purple-600, html.dark .text-purple-700, html.dark .text-indigo-600 { color: #C4B5FD !important; }
+    /* Keep the older utility classes on the maps and drawers in the same palette. */
+    html.dark :is(.bg-blue-50,.bg-blue-100,.bg-indigo-50,.bg-indigo-100,.bg-teal-50,.bg-emerald-50,.bg-emerald-100,.bg-green-50,.bg-purple-50,[class*="bg-blue-50/"]) { background:var(--nav)!important }
+    html.dark :is(.bg-orange-50,.bg-amber-50,.bg-amber-100,.bg-rose-50,.bg-rose-100,.bg-red-50) { background:var(--soft)!important }
+    html.dark :is(.border-blue-200,.border-green-200,.border-emerald-200,.border-orange-200,.border-amber-200,.border-rose-200,.border-rose-300,.border-red-200,.border-purple-200,.border-indigo-100,.border-indigo-200) { border-color:var(--line-strong)!important }
+    html.dark :is(.text-indigo-500,.text-indigo-600,.text-indigo-700,.text-teal-600,.text-teal-700,.text-blue-600,.text-blue-700,.text-blue-800,.text-blue-900,.text-sky-600,.text-emerald-600,.text-emerald-700,.text-emerald-800,.text-green-600,.text-green-700,.text-purple-600,.text-purple-700) { color:var(--accent)!important }
+    html.dark :is(.text-amber-600,.text-amber-700,.text-amber-800,.text-orange-600) { color:var(--warn-ink)!important }
+    html.dark :is(.text-rose-600,.text-rose-700,.text-red-600,.text-red-700) { color:var(--crit-ink)!important }
     html.dark input, html.dark textarea, html.dark select { color-scheme: dark; }
+
+    .summary-strip { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); overflow:hidden }
+    .summary-strip .kpi { gap:4px; padding:18px 22px; text-align:left }
+    .summary-strip .kpi + .kpi { border-left:1px solid var(--line) }
+    .summary-strip .kpi-ico { display:none }
+    .summary-strip .kpi-head { font-weight:600; color:var(--muted) }
+    .summary-strip .kpi-val { font-weight:650; font-size:26px }
+    .summary-strip :is(button,a):hover { background:var(--soft) }
+    .summary-strip :focus-visible { outline-offset:-3px }
+    .summary-strip #kpiLive .kpi-val, .summary-strip #kLive .kpi-val { color:var(--ink) }
+    .srow { min-height:74px }
+    .srow .s-ico { background:transparent; color:var(--accent); width:22px }
+    html.dark .seg { position:relative; background:var(--page); border:1px solid var(--line); border-radius:9px }
+    html.dark .seg button { font-weight:600; position:relative; height:32px }
+    html.dark .seg button[aria-pressed="true"] { background:transparent; color:var(--accent); box-shadow:none; isolation:isolate }
+    .seg button[aria-pressed="true"]::before { content:""; position:absolute; inset:0; border-radius:6px; background:var(--nav); z-index:-1 }
+    @media(max-width:900px) {
+      .summary-strip { grid-template-columns:repeat(2,minmax(0,1fr)) }
+      .summary-strip .kpi { padding:14px }
+      .summary-strip .kpi:nth-child(3) { border-left:0 }
+      .summary-strip .kpi:nth-child(n+3) { border-top:1px solid var(--line) }
+    }
+    @media(prefers-reduced-motion:no-preference) {
+      .seg.sliding [aria-pressed="true"]::before { animation:slide-tab .28s cubic-bezier(.2,.75,.2,1) }
+      @keyframes slide-tab { from { transform:translateX(var(--slide-from)) } }
+      main canvas:not(.maplibregl-canvas) { animation:chart-in .55s ease-out }
+      @keyframes chart-in { from { clip-path:inset(0 100% 0 0); opacity:.35 } to { clip-path:inset(0); opacity:1 } }
+      .summary-strip .kpi, .srow { transition:background .18s ease }
+    }
 
     /* Maps (Leaflet 2D + MapLibre 3D) in dark */
     .tiles-dark { filter: invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.55); }
@@ -452,7 +490,7 @@
     // Chart.js defaults from the (now dark) palette
     if (window.Chart) {
       const p = window.getChartPalette();
-      Chart.defaults.font.family = "'IBM Plex Sans', Arial, sans-serif";
+      Chart.defaults.font.family = "'Manrope', Arial, sans-serif";
       Chart.defaults.color = p.tickColor;
       Chart.defaults.borderColor = p.gridColor;
       Chart.defaults.plugins.legend.labels.color = p.legendColor;
@@ -488,6 +526,15 @@
     </div>
   </div>
 
+  <a class="sr-only focus:not-sr-only" href="#content">Skip to content</a>
+  <dialog id="jump" aria-label="Find a page">
+    <form method="dialog" class="flex gap-2 mb-3">
+      <input autofocus type="text" aria-label="Search pages" placeholder="Search pages..." class="min-w-0 flex-1 rounded-lg px-3" style="background:var(--soft)">
+      <button class="icon-btn" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+    </form>
+    <nav class="shell-nav"></nav>
+    <p hidden style="color:var(--muted)">No matching pages</p>
+  </dialog>
   {% block layout %}
   <div class="min-h-screen flex font-sans antialiased" style="background:var(--page);color:var(--ink)">
 
@@ -508,16 +555,20 @@
           <button onclick="toggleSidebar()" class="lg:hidden icon-btn" aria-label="Close menu"><i class="fa-solid fa-xmark"></i></button>
         </div>
 
-        <nav class="shell-nav space-y-0.5">
+        <button id="jumpButton" class="btn btn-line w-full !justify-between" aria-haspopup="dialog"><span><i class="fa-solid fa-magnifying-glass mr-2"></i>Find a page</span><kbd>/</kbd></button>
+        <nav aria-label="Primary" class="shell-nav space-y-0.5">
+          <div class="nav-group">Operations</div>
           <a href="/dashboard" class="{% if active_page in ['dashboard', 'overview'] %}is-active{% endif %}"><i class="fa-solid fa-table-cells-large"></i><span>Overview</span></a>
           <a href="/monitoring" class="{% if active_page == 'monitoring' %}is-active{% endif %}"><i class="fa-solid fa-satellite-dish"></i><span>Live telemetry</span></a>
           <a href="/alerts" class="{% if active_page == 'alerts' %}is-active{% endif %}">
             <i class="fa-solid fa-triangle-exclamation"></i><span class="flex-1">Alerts</span>
             <span id="sideAlertBadge" class="hidden tnum text-[11px] font-semibold px-1.5 rounded-full text-white" style="background:var(--crit)">0</span>
           </a>
+          <div class="nav-group">Explore</div>
           <a href="/map" class="{% if active_page == 'map' %}is-active{% endif %}"><i class="fa-solid fa-map-location-dot"></i><span>Map</span></a>
           <a href="/map3d" class="{% if active_page == 'map3d' %}is-active{% endif %}"><i class="fa-solid fa-mountain-sun"></i><span>3D terrain</span></a>
           <a href="/analytics" class="{% if active_page == 'analytics' %}is-active{% endif %}"><i class="fa-solid fa-chart-line"></i><span>Forecasts</span></a>
+          <div class="nav-group">System</div>
           <a href="/hardware" class="{% if active_page == 'hardware' %}is-active{% endif %}"><i class="fa-solid fa-microchip"></i><span>Hub &amp; LoRa</span></a>
           <a href="/about" class="{% if active_page == 'about' %}is-active{% endif %}"><i class="fa-solid fa-circle-info"></i><span>Specs</span></a>
         </nav>
@@ -527,7 +578,7 @@
         <button onclick="openSimDrawer()" class="w-full flex items-center gap-2.5 h-9 px-2.5 rounded-[10px] text-[13px] font-medium hover:bg-[var(--soft)]" style="color:var(--ink-2)">
           <i class="fa-solid fa-flask w-4 text-center" style="color:var(--muted)"></i><span>Run drill</span>
         </button>
-        <button onclick="openSosModal()" class="w-full flex items-center justify-center gap-2 h-9 rounded-[10px] text-[13px] font-semibold text-white" style="background:var(--crit)">
+        <button onclick="openSosModal()" class="w-full flex items-center justify-center gap-2 h-9 rounded-[10px] text-[13px] font-semibold text-white" style="background:var(--soft);border:1px solid var(--line-strong)">
           <i class="fa-solid fa-tower-broadcast"></i><span>Send SOS</span>
         </button>
       </div>
@@ -553,7 +604,7 @@
           </span>
           <a id="topStatusPill" href="/alerts" class="pill hidden sm:inline-flex">
             <span id="topStatusDot" class="dot" style="background:var(--live)"></span>
-            <span id="topStatusText" class="tnum">No alerts</span>
+            <span id="topStatusText" class="tnum">Connecting</span>
           </a>
           <button id="audioToggleBtn" onclick="toggleGlobalAudio()" class="icon-btn" data-tip="Browser siren · plays while the hub siren is on" aria-label="Mute browser siren">
             <i id="audioIcon" class="fa-solid fa-volume-high"></i>
@@ -573,7 +624,7 @@
         <button onclick="pollTelemetryOnce()" class="ml-auto font-semibold underline underline-offset-2">Retry</button>
       </div>
 
-      <main class="flex-1 px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      <main id="content" tabindex="-1" class="flex-1 px-4 sm:px-6 lg:px-8 py-6 space-y-6">
         {% block content %}{% endblock %}
       </main>
 
@@ -591,7 +642,7 @@
   <!-- 4. SLIDE-OVER PRESENTATION SIMULATION DRAWER (LIGHT SAAS PANEL) -->
   <!-- ========================================================================= -->
   <div id="simDrawerBackdrop" onclick="closeSimDrawer()" class="fixed inset-0 bg-navy-900/40 backdrop-blur-sm z-50 hidden transition-opacity"></div>
-  <div id="simDrawer" class="fixed top-0 right-0 h-full w-full max-w-md bg-white border-l border-slate-border shadow-2xl z-50 transform translate-x-full transition-transform duration-300 ease-in-out flex flex-col">
+  <div inert id="simDrawer" class="fixed top-0 right-0 h-full w-full max-w-md bg-white border-l border-slate-border shadow-2xl z-50 transform translate-x-full transition-transform duration-300 ease-in-out flex flex-col">
     
     <!-- Header -->
     <div class="px-5 py-4 border-b border-slate-border flex items-center justify-between bg-slate-subtle">
@@ -785,10 +836,12 @@
 
     // Slide-over & Modal controls
     function openSimDrawer() {
+      document.getElementById('simDrawer').inert = false;
       document.getElementById('simDrawer').classList.remove('translate-x-full');
       document.getElementById('simDrawerBackdrop').classList.remove('hidden');
     }
     function closeSimDrawer() {
+      document.getElementById('simDrawer').inert = true;
       document.getElementById('simDrawer').classList.add('translate-x-full');
       document.getElementById('simDrawerBackdrop').classList.add('hidden');
     }
@@ -908,8 +961,8 @@
             ${now != null ? `<span class="meter-now" style="left:${now}%;background:${dot}"></span>` : ''}
           </div>
           <div class="meter-scale tnum">
-            <span style="left:${clamp(pw)}%;color:var(--warn-ink)">${lim(v.warn)}</span>
-            <span style="left:${clamp(pc)}%;color:var(--crit-ink)">${lim(v.crit)} ${esc(u)}</span>
+            <span style="left:${clamp(pw)}%;color:var(--muted)">${lim(v.warn)}</span>
+            <span style="left:${clamp(pc)}%;color:var(--ink-2)">${lim(v.crit)} ${esc(u)}</span>
           </div>`;
       }
 
@@ -934,8 +987,8 @@
             backgroundColor: ctx => { const a = ctx.chart.chartArea; if (!a) return 'transparent';
               const g = ctx.chart.ctx.createLinearGradient(0, a.top, 0, a.bottom); g.addColorStop(0, `rgb(${rgb} / .16)`); g.addColorStop(1, `rgb(${rgb} / 0)`); return g; } }),
           line('Forecast', [...hist.map((x, i) => i === hist.length - 1 ? x : null), ...v.steps], accent, { borderWidth: 2, borderDash: [5, 4], tension: .3, pointHoverRadius: 4 }),
-          line('Warning', Array(n).fill(v.warn), cssVar('--warn'), { borderWidth: 1, borderDash: [4, 4] }),
-          line('Critical', Array(n).fill(v.crit), cssVar('--crit'), { borderDash: [4, 4] })
+          line('Warning', Array(n).fill(v.warn), cssVar('--limit-low'), { borderWidth: 1, borderDash: [4, 4] }),
+          line('Critical', Array(n).fill(v.crit), cssVar('--limit-high'), { borderDash: [4, 4] })
         ] };
         const { unit, dp } = v.m, muted = cssVar('--muted'), grid = cssVar('--line');
         const options = { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false },
@@ -954,8 +1007,8 @@
 
       const legend = `<div class="legend"><span><i style="border-color:var(--accent)"></i>Observed</span>
         <span><i style="border-color:var(--accent);border-top-style:dashed"></i>Forecast</span>
-        <span><i style="border-color:var(--warn);border-top-style:dashed;border-top-width:1px"></i>Warning</span>
-        <span><i style="border-color:var(--crit);border-top-style:dashed;border-top-width:1px"></i>Critical</span></div>`;
+        <span><i style="border-color:var(--limit-low);border-top-style:dashed;border-top-width:1px"></i>Warning</span>
+        <span><i style="border-color:var(--limit-high);border-top-style:dashed;border-top-width:1px"></i>Critical</span></div>`;
 
       // Re-render on every poll, and once now if a payload is already cached.
       function onData(fn) { window.addEventListener('sentinel_data', e => fn(e.detail)); if (window.sentinel_latest_data) fn(window.sentinel_latest_data); }
@@ -998,8 +1051,9 @@
       const side = document.getElementById('sideAlertBadge');
       const bell = document.getElementById('bellBadge');
       if (pill) pill.classList.toggle('is-crit', n > 0);
-      if (dot) dot.style.background = n > 0 ? 'var(--crit)' : 'var(--live)';
-      if (txt) txt.textContent = n > 0 ? `${n} alert${n > 1 ? 's' : ''}` : 'No alerts';
+      const offline = Object.values(nodes).filter(node => !node.connected).length;
+      if (dot) dot.style.background = n > 0 ? 'var(--crit)' : offline ? 'var(--muted)' : 'var(--live)';
+      if (txt) txt.textContent = n > 0 ? `${n} alert${n > 1 ? 's' : ''}` : offline ? offline + ' offline' : 'No alerts';
       if (side) { side.classList.toggle('hidden', n === 0); side.textContent = n; }
       if (bell) bell.classList.toggle('hidden', n === 0);
 
@@ -1086,6 +1140,58 @@
 
     pollTelemetryOnce();
     setInterval(pollTelemetryOnce, 2500);
+
+    // Measure before the tab handler replaces its buttons.
+    document.addEventListener('click', event => {
+      const next = event.target.closest('.seg button');
+      const group = next?.closest('.seg');
+      const prev = group?.querySelector('[aria-pressed="true"]');
+      if (!prev || prev === next) return;
+      group.style.setProperty('--slide-from', (prev.offsetLeft - next.offsetLeft) + 'px');
+      group.classList.add('sliding');
+      setTimeout(() => group.classList.remove('sliding'), 300);
+    }, true);
+
+    const jumpDialog = document.getElementById('jump');
+    const jumpButton = document.getElementById('jumpButton');
+    if (jumpButton) {
+      const input = jumpDialog.querySelector('input');
+      const links = [...document.querySelectorAll('#dashboardSidebar nav a')].map(a => {
+        if (a.classList.contains('is-active')) a.setAttribute('aria-current','page');
+        const link = document.createElement('a');
+        link.href = a.href;
+        link.textContent = a.querySelector('span').textContent;
+        jumpDialog.querySelector('nav').append(link);
+        return link;
+      });
+      input.oninput = () => {
+        for (const a of links) a.style.display = a.textContent.toLowerCase().includes(input.value.trim().toLowerCase()) ? '' : 'none';
+        jumpDialog.querySelector('p').hidden = links.some(a => !a.style.display);
+      };
+      input.onkeydown = e => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          links.find(a => !a.style.display)?.click();
+        }
+      };
+      jumpButton.onclick = () => {
+        input.value = '';
+        input.oninput();
+        jumpDialog.showModal();
+      };
+      document.addEventListener('keydown', e => {
+        if (document.querySelector('dialog[open]')) return;
+        if (e.key === 'Escape') {
+          if (!document.getElementById('sosModal').classList.contains('hidden')) closeSosModal();
+          else if (!document.getElementById('simDrawer').inert) closeSimDrawer();
+          else if (document.querySelector('#dashboardSidebar.open')) toggleSidebar();
+        }
+        if (e.key === '/' && !e.target.matches('input,textarea,select,[contenteditable]')) {
+          e.preventDefault();
+          jumpButton.click();
+        }
+      });
+    }
   </script>
 
   {% block scripts %}{% endblock %}

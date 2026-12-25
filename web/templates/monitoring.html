@@ -8,6 +8,15 @@
 {% block page_title %}Live telemetry{% endblock %}
 {% block page_subtitle %}All sensor readings · LoRa 433 MHz{% endblock %}
 
+{% block extra_head %}
+<style>
+  #filterTabs { flex-wrap:wrap }
+  #filterTabs button { flex:1 1 auto; height:36px }
+  #stationCards details summary { cursor:pointer; color:var(--ink-2); font-size:13px; padding:10px 0 }
+  #stationCards .card:hover { border-color:var(--line-strong) }
+  #stationCards details[open] summary { color:var(--ink) }
+</style>
+{% endblock %}
 {% block content %}
 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
   <div id="filterTabs" class="seg sm:w-[520px]" role="group" aria-label="Hazard"></div>
@@ -20,6 +29,7 @@
 <script>
 (function () {
   const { esc, ago } = ui;
+  const expanded = new Set();
   const LABELS = {
     Rainfall_mm: 'Rain', Rainfall_Intensity_mm_hr: 'Rain rate', Atmospheric_Pressure_hPa: 'Pressure', Temperature_C: 'Temperature',
     Relative_Humidity_pct: 'Humidity', Soil_Saturation: 'Soil saturation', Humidity_percent: 'Humidity', 'Temperature[C]': 'Temperature',
@@ -76,13 +86,17 @@
         <div class="stat"><span>Limits</span><span class="tnum">${v.m.lower ? 'under ' : ''}${fmtNum(v.warn, 1)} · ${fmtNum(v.crit, 1)} ${esc(v.m.unit)}</span></div>
       </div>
 
-      <div class="tiles">${sensorTiles(v)}</div>
+      <details data-station="${v.id}" ${expanded.has(v.id) ? 'open' : ''} style="border-top:1px solid var(--line)">
+        <summary>Sensor readings &amp; hardware</summary>
+        <div class="tiles">${sensorTiles(v)}</div>
+        <div class="mt-3 text-xs break-words" style="color:var(--muted)">${esc(n.hardware_layers || 'Hardware details unavailable')}</div>
+      </details>
 
       <footer class="flex flex-wrap items-center justify-between gap-2 pt-4 text-[12.5px]" style="border-top:1px solid var(--line);color:var(--ink-2)">
         <span data-tip="${esc(n.hardware_layers || '')}">${link}</span>
-        <span class="flex gap-1">
-          <a class="btn btn-ghost" href="/analytics#${v.id}">Forecast</a>
-          <a class="btn btn-ghost" href="/map">Map</a>
+        <span class="flex flex-wrap gap-1">
+          <a class="btn btn-line" href="/analytics#${v.id}"><i class="fa-solid fa-chart-line"></i>Forecast</a>
+          <a class="btn btn-ghost" href="/map"><i class="fa-solid fa-map"></i>Map</a>
           ${v.state === 'crit' ? '<button class="btn btn-crit" onclick="openSosModal()">Send SOS</button>' : ''}
         </span>
       </footer>
@@ -91,6 +105,9 @@
 
   function render(d) {
     const vms = ui.all(d);
+    const focus = document.activeElement;
+    const station = focus.closest('#stationCards article');
+    const tab = focus.closest('#filterTabs button');
     document.getElementById('filterTabs').innerHTML = TABS.map(([k, label]) => {
       const v = vms.find(x => x.m.anchor === k);
       const dot = v && v.state !== 'ok' ? `<span class="dot" style="background:var(--${v.state})"></span>` : '';
@@ -102,7 +119,21 @@
     const live = vms.filter(v => v.live).length;
     const lc = document.getElementById('liveCount');
     lc.innerHTML = `<span class="dot" style="background:${live === vms.length ? 'var(--live)' : 'var(--warn)'}"></span>${live} / ${vms.length} live`;
-    document.getElementById('stationCards').innerHTML = vms.filter(v => filter === 'all' || v.m.anchor === filter).map(card).join('');
+    const cards = document.getElementById('stationCards');
+    cards.classList.toggle('xl:grid-cols-2', filter === 'all');
+    cards.innerHTML = vms.filter(v => filter === 'all' || v.m.anchor === filter).map(card).join('');
+    cards.querySelectorAll('details').forEach(el => {
+      el.ontoggle = () => {
+        if (!el.isConnected) return;
+        if (el.open) expanded.add(el.dataset.station);
+        else expanded.delete(el.dataset.station);
+      };
+    });
+    if (tab) document.querySelector(`#filterTabs [data-k="${tab.dataset.k}"]`)?.focus({preventScroll:true});
+    if (station) {
+      const index = [...station.querySelectorAll('summary,a,button')].indexOf(focus);
+      document.getElementById(station.id)?.querySelectorAll('summary,a,button')[index]?.focus({preventScroll:true});
+    }
   }
   document.getElementById('meterLegend').innerHTML = ui.meterLegend;
   ui.onData(render);

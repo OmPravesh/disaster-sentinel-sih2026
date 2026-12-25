@@ -7,6 +7,16 @@
 {% block page_title %}Alerts{% endblock %}
 {% block page_subtitle %}Active stations · incident log{% endblock %}
 
+{% block extra_head %}
+<style>
+  #hazardTabs { display:grid; grid-template-columns:repeat(3,1fr) }
+  #hazardTabs button, #statusTabs button { height:36px; padding:0 4px }
+  #logRows .lrow[aria-expanded=true] { background:var(--soft) }
+  #logRows .lrow[aria-expanded=true] .fa-chevron-down { transform:rotate(180deg) }
+  @media(min-width:700px) { #hazardTabs { grid-template-columns:repeat(6,1fr) } }
+  @media(prefers-reduced-motion:no-preference) { #logRows .fa-chevron-down { transition:transform .18s ease-out } }
+</style>
+{% endblock %}
 {% block content %}
 <section class="card pt-4 pb-1" data-live>
   <div class="flex items-center justify-between px-5 pb-3">
@@ -17,15 +27,22 @@
 </section>
 
 <section class="card p-5 space-y-4" data-live>
-  <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+  <div class="flex flex-wrap items-center justify-between gap-3">
     <h2 class="text-[15px] font-semibold">Incident log</h2>
-    <div class="flex flex-col sm:flex-row gap-2 min-w-0">
-      <div id="statusTabs" class="seg sm:w-[240px]" role="group" aria-label="Status"></div>
-      <div id="hazardTabs" class="seg sm:w-[420px]" role="group" aria-label="Hazard"></div>
-    </div>
+    <label class="flex items-center gap-2 rounded-xl py-2 px-3 text-sm w-full sm:w-80" style="border:1px solid var(--line-strong)">
+      <i class="fa-solid fa-magnifying-glass" style="color:var(--muted)"></i>
+      <input id="incidentSearch" class="bg-transparent w-full min-w-0" type="search" placeholder="Search incidents or stations" aria-label="Search incidents or stations">
+    </label>
+  </div>
+  <div class="flex flex-col xl:flex-row gap-3">
+    <div id="statusTabs" class="seg xl:w-64" role="group" aria-label="Status"></div>
+    <div id="hazardTabs" class="seg flex-1" role="group" aria-label="Hazard"></div>
   </div>
   <div id="logRows"></div>
-  <div id="logFoot" class="text-[12px] tnum" style="color:var(--muted)"></div>
+  <div class="flex flex-wrap gap-3 items-center justify-between">
+    <span id="logFoot" class="text-[12px] tnum" role="status" style="color:var(--muted)"></span>
+    <button id="moreIncidents" type="button" class="btn btn-line" hidden>Show more</button>
+  </div>
 </section>
 {% endblock %}
 
@@ -33,7 +50,14 @@
 <script>
 (function () {
   const { esc, ago } = ui;
-  let status = 'all', hazard = 'all';
+  let status = 'all', hazard = 'all', limit = 8;
+  const search = document.getElementById('incidentSearch');
+  const more = document.getElementById('moreIncidents');
+  function refresh() {
+    if (window.sentinel_latest_data) render(window.sentinel_latest_data);
+  }
+  search.oninput = () => { limit = 8; refresh(); };
+  more.onclick = () => { limit += 8; refresh(); };
   const open = new Set();
   const HAZ = [['all', 'All'], ['Flood', 'Flood'], ['Landslide', 'Landslide'], ['Wildfire', 'Wildfire'], ['Air Pollution', 'Air'], ['System', 'System']];
   const ST = [['all', 'All'], ['Active', 'Active'], ['Resolved', 'Resolved']];
@@ -41,7 +65,12 @@
   function seg(id, items, cur, set) {
     const box = document.getElementById(id);
     box.innerHTML = items.map(([k, l]) => `<button type="button" aria-pressed="${k === cur}" data-k="${esc(k)}" title="${esc(l)}">${esc(l)}</button>`).join('');
-    box.querySelectorAll('button').forEach(b => b.onclick = () => { set(b.dataset.k); render(window.sentinel_latest_data); });
+    box.querySelectorAll('button').forEach(b => b.onclick = () => {
+      set(b.dataset.k);
+      box.querySelectorAll('button').forEach(item => item.setAttribute('aria-pressed', item === b));
+      limit = 8;
+      refresh();
+    });
   }
 
   function activeRow(v) {
@@ -67,16 +96,17 @@
     const col = sev === 'CRITICAL' ? 'var(--crit)' : sev === 'WARNING' ? 'var(--warn)' : 'var(--line-strong)';
     const t = new Date(String(i.timestamp).replace(' ', 'T'));
     const rel = isNaN(t) ? '' : ago((Date.now() - t) / 1000) + ' ago';
-    const isOpen = open.has(i.id);
-    return `<div class="lrow" data-id="${esc(i.id)}" role="button" tabindex="0" aria-expanded="${isOpen}">
+    const key = i.id + '-' + i.timestamp;
+    const isOpen = open.has(key);
+    return `<div class="lrow" data-id="${esc(key)}" role="button" tabindex="0" aria-expanded="${isOpen}">
       <span class="dot" style="background:${col}"></span>
       <div class="min-w-0">
         <div class="text-[14px] truncate">${esc(i.title)}</div>
         <div class="text-[12px] tnum" style="color:var(--muted)">${esc(i.id)} · ${esc(i.node_id)} · ${esc(i.hazard)}</div>
       </div>
       <span class="tnum text-[12.5px] hidden sm:inline" style="color:var(--ink-2)" data-tip="${esc(i.timestamp)}">${esc(rel)}</span>
-      <span>${i.status === 'Active' ? '<span class="chip chip-warn">Active</span>' : `<span class="chip chip-quiet">${esc(i.status)}</span>`}</span>
-      ${isOpen ? `<div class="col-span-full text-[13px] pt-2 pl-[18px]" style="color:var(--ink-2)">${esc(i.details)}</div>` : ''}
+      <span>${i.status === 'Active' ? '<span class="chip chip-warn">Active</span>' : `<span class="chip chip-quiet">${esc(i.status)}</span>`} <i class="fa-solid fa-chevron-down text-xs"></i></span>
+      ${isOpen ? `<div class="col-span-full text-[13px] pl-[18px] break-words" style="color:var(--ink-2)"><b>${esc(sev)} · ${esc(i.timestamp)}</b><p>${esc(i.details)}</p></div>` : ''}
     </div>`;
   }
 
@@ -88,18 +118,26 @@
       : `<div class="px-5 py-6 text-[13px]" style="border-top:1px solid var(--line);color:var(--muted)">
            <i class="fa-solid fa-circle-check mr-1.5" style="color:var(--live)"></i>All stations live, none past a limit or forecast to cross one.</div>`;
 
-    seg('statusTabs', ST, status, k => status = k);
-    seg('hazardTabs', HAZ, hazard, k => hazard = k);
+    const focused = document.activeElement.dataset.id;
     const all = d.incidents || [];
-    const rows = all.filter(i => (status === 'all' || i.status === status) && (hazard === 'all' || i.hazard === hazard));
-    document.getElementById('logRows').innerHTML = rows.length ? rows.map(logRow).join('')
-      : `<div class="py-6 text-[13px]" style="color:var(--muted)">No incidents match these filters.</div>`;
-    document.getElementById('logFoot').textContent = `${rows.length} of ${all.length} incidents · newest first`;
+    const query = search.value.trim().toLowerCase();
+    const rows = all.filter(i => (status === 'all' || i.status === status) && (hazard === 'all' || i.hazard === hazard)
+      && [i.id, i.node_id, i.title, i.hazard, i.details, i.severity].join(' ').toLowerCase().includes(query));
+    document.getElementById('logRows').innerHTML = rows.length ? rows.slice(0, limit).map(logRow).join('')
+      : `<div class="py-6 text-[13px]" style="color:var(--muted)">${all.length ? 'No incidents match these filters.' : 'No incidents recorded.'}</div>`;
+    const foot = `${Math.min(rows.length, limit)} of ${rows.length} matches · latest ${all.length} incidents`;
+    const footer = document.getElementById('logFoot');
+    if (footer.textContent !== foot) footer.textContent = foot;
+    more.style.display = rows.length > limit ? 'inline-flex' : 'none';
+    more.hidden = rows.length <= limit;
     document.querySelectorAll('.lrow').forEach(r => {
+      if (r.dataset.id === focused) r.focus({preventScroll:true});
       const toggle = () => { open.has(r.dataset.id) ? open.delete(r.dataset.id) : open.add(r.dataset.id); render(window.sentinel_latest_data); };
       r.onclick = toggle; r.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } };
     });
   }
+  seg('statusTabs', ST, status, k => status = k);
+  seg('hazardTabs', HAZ, hazard, k => hazard = k);
   ui.onData(render);
 })();
 </script>
