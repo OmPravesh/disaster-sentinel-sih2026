@@ -36,8 +36,10 @@
         <div class="stat"><span>Breach in</span><span id="fLead" class="tnum">—</span></div>
       </div>
     </div>
+    <p id="fNote" class="text-sm" style="color:var(--ink-2)"></p>
+    <div id="fDrill" hidden><button class="btn btn-line" onclick="openSimDrawer()">Explore drills</button></div>
     <div id="fLegend"></div>
-    <div class="relative h-72 touch-pan-y"><canvas id="fChart" aria-label="Observed and forecast with limits"></canvas></div>
+    <div id="fPlot" class="relative h-72 touch-pan-y"><canvas id="fChart" aria-label="History and forecast with limits"></canvas></div>
   </div>
 
   <div class="card p-4 xl:col-span-4 min-w-0">
@@ -88,17 +90,18 @@
   }
 
   function renderHistory(v) {
-    const vals = history.map(h => h[HIST_KEY[v.id]]);
+    const samples = history.filter(h => h.node_id === v.id);
+    const vals = samples.map(h => h[HIST_KEY[v.id]]);
     const readings = vals.filter(Number.isFinite);
     document.getElementById('hEmpty').classList.toggle('hidden', readings.length > 0);
     document.getElementById('historyStats').textContent = readings.length
       ? `${readings.length} samples · Min ${fmtNum(Math.min(...readings), v.m.dp)} · Max ${fmtNum(Math.max(...readings), v.m.dp)} ${v.m.unit}` : '';
     document.getElementById('historyDetails').hidden = !readings.length;
     document.getElementById('sampleMetric').textContent = `${v.m.metric} (${v.m.unit})`;
-    document.getElementById('historyRows').innerHTML = history.map((h, i) =>
+    document.getElementById('historyRows').innerHTML = samples.map((h, i) =>
       `<tr><td>${ui.esc(h.time)}</td><td class="num">${fmtNum(vals[i], v.m.dp)}</td></tr>`).reverse().join('');
     const muted = ui.cssVar('--muted'), grid = ui.cssVar('--line');
-    const data = { labels: history.map(h => h.time), datasets: [
+    const data = { labels: samples.map(h => h.time), datasets: [
       { data: vals, borderColor: ui.cssVar('--accent'), borderWidth: 2, pointRadius: 2, pointHoverRadius: 4, tension: 0 },
       { data: vals.map(() => v.crit), borderColor: ui.cssVar('--crit'), borderWidth: 1, borderDash: [4, 4], pointRadius: 0, pointHoverRadius: 0 }] };
     const options = { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false },
@@ -131,7 +134,11 @@
     const lead = document.getElementById('fLead');
     lead.textContent = v.breach ? `${v.breach.min} min` : v.steps.length ? 'None' : '—';
     lead.style.color = v.breach ? `var(--${v.breach.level}-ink)` : 'var(--ink)';
-    fChart = ui.forecastChart(document.getElementById('fChart'), v, fChart);
+    document.getElementById('fNote').textContent = v.forecastNote;
+    document.getElementById('fDrill').hidden = v.fc?.forecast_state !== 'waiting';
+    document.getElementById('fLegend').hidden = !v.steps.length;
+    document.getElementById('fPlot').hidden = !v.steps.length;
+    if (v.steps.length) fChart = ui.forecastChart(document.getElementById('fChart'), v, fChart);
 
     // Margin to the critical limit, signed so that negative always means "past it".
     const margin = x => m.lower ? x - v.crit : v.crit - x;
@@ -141,7 +148,7 @@
         <td class="num" style="color:${past ? 'var(--crit-ink)' : 'var(--ink-2)'}">${past ? 'past by ' : ''}${fmtNum(Math.abs(g), m.dp)}</td>
         <td class="num">${past ? '<span class="chip chip-crit">Critical</span>' : nearWarn ? '<span class="chip chip-warn">Warning</span>' : ''}</td></tr>`;
     }).join('') || '<tr><td colspan="4" style="color:var(--muted)">No forecast for this station.</td></tr>';
-    document.getElementById('modelInfo').textContent = v.fc && v.fc.success ? v.fc.ai_engine : (v.fc && v.fc.error) || '';
+    document.getElementById('modelInfo').textContent = v.fc?.ai_engine || '';
 
     await loadHistory();
     if (v.id === sel) renderHistory(v);
@@ -151,8 +158,8 @@
     const d = window.sentinel_latest_data; if (!d) return;
     const v = ui.vm(sel, d.nodes[sel], d.forecasts[sel]);
     const rows = [['kind', 'time', v.m.metric + ' (' + v.m.unit + ')'],
-      ...history.map(h => ['observed', h.time, h[HIST_KEY[sel]]]),
-      ...v.steps.map((x, i) => ['forecast', `+${v.fc.future_steps[i].time_min} min`, x])];
+      ...history.filter(h => h.node_id === sel).map(h => ['observed', h.time, h[HIST_KEY[sel]]]),
+      ...v.steps.map((x, i) => [v.drill ? 'drill' : 'forecast', `+${v.fc.future_steps[i].time_min} min`, x])];
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' }));
     a.download = `sentinel_${sel}_${new Date().toISOString().slice(0, 16).replace(':', '')}.csv`;
